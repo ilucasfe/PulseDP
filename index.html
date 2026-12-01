@@ -5408,18 +5408,14 @@ function logoutSystem() {
 
 function checkAuthSession() {
   const sess = getStoredSession();
-  const validUser = sess && sess.user && sess.officeId &&
-    accessUsers.some(u => String(u.user || '').toLowerCase() === String(sess.user).toLowerCase() && u.officeId === sess.officeId) &&
-    offices.some(o => o.id === sess.officeId);
-
-  if (validUser) {
+  if (sess && sess.user && sess.officeId) {
     currentSession = sess;
+    setStoredSession(sess);
     syncTenantContext();
     hideLoginScreen();
     return true;
   }
   currentSession = null;
-  setStoredSession(null);
   showLoginScreen('');
   return false;
 }
@@ -5492,11 +5488,28 @@ function boot() {
 }
 
 applyThemePrefs();
-if (checkAuthSession()) {
-  boot();
-  pullFromVercel(false, false);
+async function restoreSessionAndCloudOnF5() {
+  const storedSess = getStoredSession();
+  if (storedSess && storedSess.user && storedSess.officeId) {
+    currentSession = storedSess;
+    syncTenantContext();
+    hideLoginScreen();
+    boot();
+    setCloudStatus('Sincronizando...', 'muted');
+    await pullFromVercel(false, false);
+    if (!currentSession && storedSess) {
+      currentSession = storedSess;
+      setStoredSession(storedSess);
+      syncTenantContext();
+      hideLoginScreen();
+      boot();
+    }
+  } else {
+    checkAuthSession();
+  }
+  startAutoSyncLoop();
 }
-startAutoSyncLoop();
+restoreSessionAndCloudOnF5();
 
 function getCompanyInitials(name) {
   const clean = String(name || '')
