@@ -565,6 +565,234 @@ body:not(.auth-locked) .app{display:grid}
   }
 }
 
+
+/* Controle de Competência (Abrir / Fechar) e Gerenciador de Lançamentos por Tela */
+.comp-control-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.comp-status-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.comp-badge-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--success-soft, rgba(16, 185, 129, 0.14));
+  color: var(--success-text, #059669);
+}
+.comp-badge-closed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--danger-soft, rgba(239, 68, 68, 0.14));
+  color: var(--danger-text, #dc2626);
+}
+.comp-actions-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.comp-lock-banner {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--warning-border, #f59e0b);
+  background: var(--warning-soft, rgba(245, 158, 11, 0.12));
+  color: var(--warning-text, #b45309);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.comp-lock-banner.visible {
+  display: flex;
+}
+.saved-manager-card {
+  margin-top: 16px;
+}
+.saved-manager-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.saved-manager-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex: 1;
+}
+.saved-manager-filters input[type="text"] {
+  min-width: 220px;
+  flex: 1;
+}
+.saved-manager-filters input[type="month"] {
+  width: 160px;
+}
+
+
+/* Sub-abas didáticas: Lançamento vs Gerenciador */
+.mod-subtabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.mod-subtab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 15px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.mod-subtab-btn:hover {
+  color: var(--text);
+  background: var(--primary-soft);
+}
+.mod-subtab-btn.active {
+  background: var(--primary);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(79, 70, 229, 0.25);
+}
+.mod-subtab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(148, 163, 184, 0.22);
+  color: inherit;
+}
+.mod-subtab-btn.active .mod-subtab-badge {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+.mod-view-pane {
+  display: none;
+}
+.mod-view-pane.active {
+  display: block;
+}
+.mod-manager-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.mod-summary-box {
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+.mod-summary-box small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-bottom: 3px;
+}
+.mod-summary-box strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+
+/* Barra de competência em linha única e amigável */
+.comp-control-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: nowrap;
+  padding: 9px 14px;
+  margin-bottom: 12px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  overflow-x: auto;
+}
+.comp-line-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.comp-inline-sep {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.comp-inline-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin: 0;
+  white-space: nowrap;
+}
+.comp-month-compact {
+  height: 30px;
+  padding: 2px 8px;
+  font-size: 12px;
+  width: 142px;
+}
+.comp-inline-hint {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 1100px) {
+  .comp-control-bar {
+    flex-wrap: wrap;
+  }
+  .comp-inline-hint {
+    white-space: normal;
+  }
+}
+
 </style>
 </head>
 <body class="auth-locked">
@@ -694,6 +922,75 @@ body:not(.auth-locked) .app{display:grid}
             <button class="btn btn-primary" onclick="saveCurrentPayroll()">💾 Salvar Folha</button>
           </div>
         </div>
+        <div class="comp-control-bar" data-comp-bar="payroll">
+          <div class="comp-line-main">
+            <span class="comp-badge-open" id="compBadge_payroll">🔓 Competência: 11/2026</span>
+            <span class="comp-inline-sep">•</span>
+            <label for="compTargetInput_payroll" class="comp-inline-label">Mês/Ano:</label>
+            <input type="month" id="compTargetInput_payroll" value="2026-11" class="comp-month-compact" title="Selecionar competência para abrir">
+            <button type="button" class="btn btn-ghost btn-sm" id="btnOpenComp_payroll" onclick="openCompetenceFromUI('payroll')">🔓 Abrir</button>
+            <button type="button" class="btn btn-warning btn-sm" id="btnCloseComp_payroll" onclick="closeCurrentCompetence()">🔒 Fechar</button>
+          </div>
+          <span class="comp-inline-hint" id="compHint_payroll">Somente a competência aberta permite lançar ou alterar.</span>
+        </div>
+        <div class="comp-lock-banner" id="compLockBanner_payroll">
+          <span id="compLockMsg_payroll">🔒 Esta competência está fechada ou difere da competência aberta atual.</span>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="syncModuleToOpenComp('payroll')">Ir para Competência Aberta</button>
+        </div>
+        <div class="mod-subtabs" role="tablist" aria-label="Alternar entre Consulta de Lançamentos e Lançamento e Cálculo">
+          <button type="button" class="mod-subtab-btn active" id="subtabBtn_payroll_manager" role="tab" aria-selected="true" onclick="switchModuleSubtab('payroll', 'manager')">
+            <span>🔍 Consultar</span>
+            <span class="mod-subtab-badge" id="subtabCount_payroll">0</span>
+          </button>
+          <button type="button" class="mod-subtab-btn" id="subtabBtn_payroll_launch" role="tab" aria-selected="false" onclick="switchModuleSubtab('payroll', 'launch')">
+            <span>🧾 Lançar Folha</span>
+          </button>
+        </div>
+        <div class="mod-view-pane active" id="subpane_payroll_manager">
+<div class="card saved-manager-card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Consulta de Lançamentos — Folha de Pagamento</h3>
+              <span class="card-sub">Pesquise lançamentos gravados ou clique em Novo Lançamento / Alterar para abrir a tela de cálculo.</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px"><span class="badge b-indigo" id="mgrCount_payroll">0 registro(s)</span><button type="button" class="btn btn-primary btn-sm" onclick="startNewModuleLaunch('payroll')">➕ Novo Lançamento</button></div>
+          </div>
+          
+          <div class="mod-manager-summary" id="mgrSummary_payroll">
+            <div class="mod-summary-box"><small>Total Filtrado</small><strong id="mgrSumCount_payroll">0</strong></div>
+            <div class="mod-summary-box"><small>Total Proventos</small><strong id="mgrSumGross_payroll" style="color:var(--success-text)">R$ 0,00</strong></div>
+            <div class="mod-summary-box"><small>Total Encargos (INSS/IRRF)</small><strong id="mgrSumTax_payroll" style="color:var(--danger-text)">R$ 0,00</strong></div>
+            <div class="mod-summary-box"><small>Total Líquido</small><strong id="mgrSumNet_payroll" style="color:var(--success-text)">R$ 0,00</strong></div>
+          </div>
+          <div class="saved-manager-toolbar">
+            <div class="saved-manager-filters">
+              <input type="text" id="mgrSearch_payroll" placeholder="Pesquisar por colaborador, CPF ou tipo (Mensal, Complementar...)" oninput="renderModuleSavedManager('payroll')">
+              <input type="month" id="mgrComp_payroll" onchange="renderModuleSavedManager('payroll')" title="Filtrar por competência">
+              <button type="button" class="btn btn-ghost btn-sm" onclick="clearModuleManagerFilter('payroll')">Limpar Filtro</button>
+            </div>
+          </div>
+          <div class="tablewrap">
+            <table id="mgrTable_payroll">
+              <thead>
+                <tr>
+                  <th>Competência</th>
+                  <th>Tipo / Modalidade</th>
+                  <th>Colaborador</th>
+                  <th>Proventos</th>
+                  <th>INSS / IRRF</th>
+                  <th>Líquido</th>
+                  <th>Status Comp.</th>
+                  <th style="width:210px">Ações</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      
+        
+        </div>
+        <div class="mod-view-pane" id="subpane_payroll_launch">
 
         <div class="card">
           <div class="card-header">
@@ -781,6 +1078,10 @@ body:not(.auth-locked) .app{display:grid}
             <div class="kpi green highlight"><small>Líquido a Receber</small><strong id="kNet" style="color:var(--success-text)">R$ 0,00</strong></div>
           </div>
         </div>
+
+        
+        
+        </div>
       </section>
 
       <!-- 2. CÁLCULO DE FÉRIAS -->
@@ -796,9 +1097,82 @@ body:not(.auth-locked) .app{display:grid}
             <button class="btn btn-primary" onclick="saveSpecialReceipt('Férias')">💾 Salvar Recibo</button>
           </div>
         </div>
+        <div class="comp-control-bar" data-comp-bar="vacation">
+          <div class="comp-line-main">
+            <span class="comp-badge-open" id="compBadge_vacation">🔓 Competência: 11/2026</span>
+            <span class="comp-inline-sep">•</span>
+            <label for="compTargetInput_vacation" class="comp-inline-label">Mês/Ano:</label>
+            <input type="month" id="compTargetInput_vacation" value="2026-11" class="comp-month-compact" title="Selecionar competência para abrir">
+            <button type="button" class="btn btn-ghost btn-sm" id="btnOpenComp_vacation" onclick="openCompetenceFromUI('vacation')">🔓 Abrir</button>
+            <button type="button" class="btn btn-warning btn-sm" id="btnCloseComp_vacation" onclick="closeCurrentCompetence()">🔒 Fechar</button>
+          </div>
+          <span class="comp-inline-hint" id="compHint_vacation">Somente a competência aberta permite lançar ou alterar.</span>
+        </div>
+        <div class="comp-lock-banner" id="compLockBanner_vacation">
+          <span id="compLockMsg_vacation">🔒 Esta competência está fechada ou difere da competência aberta atual.</span>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="syncModuleToOpenComp('vacation')">Ir para Competência Aberta</button>
+        </div>
+        <div class="mod-subtabs" role="tablist" aria-label="Alternar entre Consulta de Lançamentos e Lançamento e Cálculo">
+          <button type="button" class="mod-subtab-btn active" id="subtabBtn_vacation_manager" role="tab" aria-selected="true" onclick="switchModuleSubtab('vacation', 'manager')">
+            <span>🔍 Consultar</span>
+            <span class="mod-subtab-badge" id="subtabCount_vacation">0</span>
+          </button>
+          <button type="button" class="mod-subtab-btn" id="subtabBtn_vacation_launch" role="tab" aria-selected="false" onclick="switchModuleSubtab('vacation', 'launch')">
+            <span>🏖️ Lançar Férias</span>
+          </button>
+        </div>
+        <div class="mod-view-pane active" id="subpane_vacation_manager">
+<div class="card saved-manager-card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Consulta de Lançamentos — Férias</h3>
+              <span class="card-sub">Pesquise lançamentos de férias gravados ou clique em Novo Lançamento / Alterar para abrir a tela de cálculo.</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px"><span class="badge b-indigo" id="mgrCount_vacation">0 registro(s)</span><button type="button" class="btn btn-primary btn-sm" onclick="startNewModuleLaunch('vacation')">➕ Novo Lançamento</button></div>
+          </div>
+          
+          <div class="mod-manager-summary" id="mgrSummary_vacation">
+            <div class="mod-summary-box"><small>Total Filtrado</small><strong id="mgrSumCount_vacation">0</strong></div>
+            <div class="mod-summary-box"><small>Total Proventos</small><strong id="mgrSumGross_vacation" style="color:var(--success-text)">R$ 0,00</strong></div>
+            <div class="mod-summary-box"><small>Total Encargos (INSS/IRRF)</small><strong id="mgrSumTax_vacation" style="color:var(--danger-text)">R$ 0,00</strong></div>
+            <div class="mod-summary-box"><small>Total Líquido</small><strong id="mgrSumNet_vacation" style="color:var(--success-text)">R$ 0,00</strong></div>
+          </div>
+          <div class="saved-manager-toolbar">
+            <div class="saved-manager-filters">
+              <input type="text" id="mgrSearch_vacation" placeholder="Pesquisar por colaborador ou CPF..." oninput="renderModuleSavedManager('vacation')">
+              <input type="month" id="mgrComp_vacation" onchange="renderModuleSavedManager('vacation')" title="Filtrar por competência">
+              <button type="button" class="btn btn-ghost btn-sm" onclick="clearModuleManagerFilter('vacation')">Limpar Filtro</button>
+            </div>
+          </div>
+          <div class="tablewrap">
+            <table id="mgrTable_vacation">
+              <thead>
+                <tr>
+                  <th>Competência</th>
+                  <th>Tipo / Modalidade</th>
+                  <th>Colaborador</th>
+                  <th>Proventos</th>
+                  <th>INSS / IRRF</th>
+                  <th>Líquido</th>
+                  <th>Status Comp.</th>
+                  <th style="width:210px">Ações</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      
+        
+        </div>
+        <div class="mod-view-pane" id="subpane_vacation_launch">
 
         <div class="card">
           <div class="grid">
+            <div>
+              <label>Competência <span class="req">*</span></label>
+              <input type="month" id="vComp" value="2026-11" onchange="calcVacation();refreshCompetenceUI();">
+            </div>
             <div>
               <label>Colaborador</label>
               <select id="vEmployee" onchange="fillVacationEmp()"></select>
@@ -862,6 +1236,10 @@ body:not(.auth-locked) .app{display:grid}
             <div class="kpi green highlight"><small>Líquido de Férias</small><strong id="vNet" style="color:var(--success-text)">R$ 0,00</strong></div>
           </div>
         </div>
+
+        
+        
+        </div>
       </section>
 
       <!-- 3. CÁLCULO DE 13º SALÁRIO -->
@@ -877,9 +1255,82 @@ body:not(.auth-locked) .app{display:grid}
             <button class="btn btn-primary" onclick="saveSpecialReceipt('13º Salário')">💾 Salvar Recibo 13º</button>
           </div>
         </div>
+        <div class="comp-control-bar" data-comp-bar="thirteenth">
+          <div class="comp-line-main">
+            <span class="comp-badge-open" id="compBadge_thirteenth">🔓 Competência: 11/2026</span>
+            <span class="comp-inline-sep">•</span>
+            <label for="compTargetInput_thirteenth" class="comp-inline-label">Mês/Ano:</label>
+            <input type="month" id="compTargetInput_thirteenth" value="2026-11" class="comp-month-compact" title="Selecionar competência para abrir">
+            <button type="button" class="btn btn-ghost btn-sm" id="btnOpenComp_thirteenth" onclick="openCompetenceFromUI('thirteenth')">🔓 Abrir</button>
+            <button type="button" class="btn btn-warning btn-sm" id="btnCloseComp_thirteenth" onclick="closeCurrentCompetence()">🔒 Fechar</button>
+          </div>
+          <span class="comp-inline-hint" id="compHint_thirteenth">Somente a competência aberta permite lançar ou alterar.</span>
+        </div>
+        <div class="comp-lock-banner" id="compLockBanner_thirteenth">
+          <span id="compLockMsg_thirteenth">🔒 Esta competência está fechada ou difere da competência aberta atual.</span>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="syncModuleToOpenComp('thirteenth')">Ir para Competência Aberta</button>
+        </div>
+        <div class="mod-subtabs" role="tablist" aria-label="Alternar entre Consulta de Lançamentos e Lançamento e Cálculo">
+          <button type="button" class="mod-subtab-btn active" id="subtabBtn_thirteenth_manager" role="tab" aria-selected="true" onclick="switchModuleSubtab('thirteenth', 'manager')">
+            <span>🔍 Consultar</span>
+            <span class="mod-subtab-badge" id="subtabCount_thirteenth">0</span>
+          </button>
+          <button type="button" class="mod-subtab-btn" id="subtabBtn_thirteenth_launch" role="tab" aria-selected="false" onclick="switchModuleSubtab('thirteenth', 'launch')">
+            <span>🎄 Lançar 13º</span>
+          </button>
+        </div>
+        <div class="mod-view-pane active" id="subpane_thirteenth_manager">
+<div class="card saved-manager-card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Consulta de Lançamentos — 13º Salário</h3>
+              <span class="card-sub">Pesquise lançamentos de 13º salário gravados ou clique em Novo Lançamento / Alterar para abrir a tela de cálculo.</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px"><span class="badge b-indigo" id="mgrCount_thirteenth">0 registro(s)</span><button type="button" class="btn btn-primary btn-sm" onclick="startNewModuleLaunch('thirteenth')">➕ Novo Lançamento</button></div>
+          </div>
+          
+          <div class="mod-manager-summary" id="mgrSummary_thirteenth">
+            <div class="mod-summary-box"><small>Total Filtrado</small><strong id="mgrSumCount_thirteenth">0</strong></div>
+            <div class="mod-summary-box"><small>Total Proventos</small><strong id="mgrSumGross_thirteenth" style="color:var(--success-text)">R$ 0,00</strong></div>
+            <div class="mod-summary-box"><small>Total Encargos (INSS/IRRF)</small><strong id="mgrSumTax_thirteenth" style="color:var(--danger-text)">R$ 0,00</strong></div>
+            <div class="mod-summary-box"><small>Total Líquido</small><strong id="mgrSumNet_thirteenth" style="color:var(--success-text)">R$ 0,00</strong></div>
+          </div>
+          <div class="saved-manager-toolbar">
+            <div class="saved-manager-filters">
+              <input type="text" id="mgrSearch_thirteenth" placeholder="Pesquisar por colaborador, CPF ou parcela (1ª, 2ª, Única)..." oninput="renderModuleSavedManager('thirteenth')">
+              <input type="month" id="mgrComp_thirteenth" onchange="renderModuleSavedManager('thirteenth')" title="Filtrar por competência">
+              <button type="button" class="btn btn-ghost btn-sm" onclick="clearModuleManagerFilter('thirteenth')">Limpar Filtro</button>
+            </div>
+          </div>
+          <div class="tablewrap">
+            <table id="mgrTable_thirteenth">
+              <thead>
+                <tr>
+                  <th>Competência</th>
+                  <th>Tipo / Modalidade</th>
+                  <th>Colaborador</th>
+                  <th>Proventos</th>
+                  <th>INSS / IRRF</th>
+                  <th>Líquido</th>
+                  <th>Status Comp.</th>
+                  <th style="width:210px">Ações</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      
+        
+        </div>
+        <div class="mod-view-pane" id="subpane_thirteenth_launch">
 
         <div class="card">
           <div class="grid">
+            <div>
+              <label>Competência <span class="req">*</span></label>
+              <input type="month" id="tComp" value="2026-11" onchange="sync13YearFromComp();calc13th();refreshCompetenceUI();">
+            </div>
             <div>
               <label>Colaborador</label>
               <select id="tEmployee" onchange="fill13thEmp()"></select>
@@ -932,6 +1383,10 @@ body:not(.auth-locked) .app{display:grid}
             <div class="kpi green highlight"><small>Líquido a Receber</small><strong id="tNet" style="color:var(--success-text)">R$ 0,00</strong></div>
           </div>
         </div>
+
+        
+        
+        </div>
       </section>
 
       <!-- 4. CÁLCULO DE DESLIGAMENTO (TRCT OFICIAL) -->
@@ -947,9 +1402,82 @@ body:not(.auth-locked) .app{display:grid}
             <button class="btn btn-primary" onclick="saveSpecialReceipt('Rescisão')">💾 Salvar TRCT</button>
           </div>
         </div>
+        <div class="comp-control-bar" data-comp-bar="termination">
+          <div class="comp-line-main">
+            <span class="comp-badge-open" id="compBadge_termination">🔓 Competência: 11/2026</span>
+            <span class="comp-inline-sep">•</span>
+            <label for="compTargetInput_termination" class="comp-inline-label">Mês/Ano:</label>
+            <input type="month" id="compTargetInput_termination" value="2026-11" class="comp-month-compact" title="Selecionar competência para abrir">
+            <button type="button" class="btn btn-ghost btn-sm" id="btnOpenComp_termination" onclick="openCompetenceFromUI('termination')">🔓 Abrir</button>
+            <button type="button" class="btn btn-warning btn-sm" id="btnCloseComp_termination" onclick="closeCurrentCompetence()">🔒 Fechar</button>
+          </div>
+          <span class="comp-inline-hint" id="compHint_termination">Somente a competência aberta permite lançar ou alterar.</span>
+        </div>
+        <div class="comp-lock-banner" id="compLockBanner_termination">
+          <span id="compLockMsg_termination">🔒 Esta competência está fechada ou difere da competência aberta atual.</span>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="syncModuleToOpenComp('termination')">Ir para Competência Aberta</button>
+        </div>
+        <div class="mod-subtabs" role="tablist" aria-label="Alternar entre Consulta de Lançamentos e Lançamento e Cálculo">
+          <button type="button" class="mod-subtab-btn active" id="subtabBtn_termination_manager" role="tab" aria-selected="true" onclick="switchModuleSubtab('termination', 'manager')">
+            <span>🔍 Consultar</span>
+            <span class="mod-subtab-badge" id="subtabCount_termination">0</span>
+          </button>
+          <button type="button" class="mod-subtab-btn" id="subtabBtn_termination_launch" role="tab" aria-selected="false" onclick="switchModuleSubtab('termination', 'launch')">
+            <span>🚪 Lançar Desligamento</span>
+          </button>
+        </div>
+        <div class="mod-view-pane active" id="subpane_termination_manager">
+<div class="card saved-manager-card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">Consulta de Lançamentos — Desligamento (TRCT)</h3>
+              <span class="card-sub">Pesquise rescisões gravadas ou clique em Novo Lançamento / Alterar para abrir a tela de cálculo.</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px"><span class="badge b-indigo" id="mgrCount_termination">0 registro(s)</span><button type="button" class="btn btn-primary btn-sm" onclick="startNewModuleLaunch('termination')">➕ Novo Lançamento</button></div>
+          </div>
+          
+          <div class="mod-manager-summary" id="mgrSummary_termination">
+            <div class="mod-summary-box"><small>Total Filtrado</small><strong id="mgrSumCount_termination">0</strong></div>
+            <div class="mod-summary-box"><small>Total Proventos</small><strong id="mgrSumGross_termination" style="color:var(--success-text)">R$ 0,00</strong></div>
+            <div class="mod-summary-box"><small>Total Encargos (INSS/IRRF)</small><strong id="mgrSumTax_termination" style="color:var(--danger-text)">R$ 0,00</strong></div>
+            <div class="mod-summary-box"><small>Total Líquido</small><strong id="mgrSumNet_termination" style="color:var(--success-text)">R$ 0,00</strong></div>
+          </div>
+          <div class="saved-manager-toolbar">
+            <div class="saved-manager-filters">
+              <input type="text" id="mgrSearch_termination" placeholder="Pesquisar por colaborador ou CPF..." oninput="renderModuleSavedManager('termination')">
+              <input type="month" id="mgrComp_termination" onchange="renderModuleSavedManager('termination')" title="Filtrar por competência">
+              <button type="button" class="btn btn-ghost btn-sm" onclick="clearModuleManagerFilter('termination')">Limpar Filtro</button>
+            </div>
+          </div>
+          <div class="tablewrap">
+            <table id="mgrTable_termination">
+              <thead>
+                <tr>
+                  <th>Competência</th>
+                  <th>Tipo / Modalidade</th>
+                  <th>Colaborador</th>
+                  <th>Proventos</th>
+                  <th>INSS / IRRF</th>
+                  <th>Líquido</th>
+                  <th>Status Comp.</th>
+                  <th style="width:210px">Ações</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      
+        
+        </div>
+        <div class="mod-view-pane" id="subpane_termination_launch">
 
         <div class="card">
           <div class="grid">
+            <div>
+              <label>Competência <span class="req">*</span></label>
+              <input type="month" id="rComp" value="2026-11" onchange="calcTermination();refreshCompetenceUI();">
+            </div>
             <div>
               <label>Colaborador</label>
               <select id="rEmployee" onchange="fillTermEmp()"></select>
@@ -1015,6 +1543,10 @@ body:not(.auth-locked) .app{display:grid}
             <div class="kpi amber"><small>Multa FGTS (GRRF)</small><strong id="termFine">R$ 0,00</strong></div>
             <div class="kpi green highlight"><small>Valor Líquido a Receber</small><strong id="termNet" style="color:var(--success-text)">R$ 0,00</strong></div>
           </div>
+        </div>
+
+        
+        
         </div>
       </section>
 
@@ -2285,7 +2817,8 @@ function getCloudSnapshot() {
     rubrics,
     tables,
     savedReceipts: allSavedReceipts,
-    leaves: allLeaves
+    leaves: allLeaves,
+    compControl
   };
 }
 
@@ -2308,6 +2841,10 @@ function applyCloudSnapshot(d) {
   if (d.tables) tables = Object.assign({}, structuredClone(initTables), d.tables);
   if (Array.isArray(d.savedReceipts)) allSavedReceipts = d.savedReceipts.map(r => ({ ...r, companyId: r.companyId || 'comp_1' }));
   if (Array.isArray(d.leaves)) allLeaves = d.leaves.map(lv => ({ ...lv, companyId: lv.companyId || 'comp_1' }));
+  if (d.compControl && typeof d.compControl === 'object') {
+    compControl = d.compControl;
+    saveCompControlLocal();
+  }
   syncTenantContext();
 }
 
@@ -2688,6 +3225,7 @@ function loadOrInitPayroll() {
     document.getElementById('pHours').value = emp.hours;
     generateBasePayroll();
   }
+  refreshCompetenceUI();
 }
 
 function generateBasePayroll() {
@@ -2895,12 +3433,14 @@ function buildPayrollObject() {
 function saveCurrentPayroll() {
   const rec = buildPayrollObject();
   if (!rec) { alert('Cadastre ou selecione uma empresa e um colaborador antes de salvar.'); return; }
+  if (!assertCompetenceEditable(rec.comp)) return;
   allSavedReceipts = allSavedReceipts.filter(r => r.id !== rec.id);
   allSavedReceipts.unshift(rec);
   syncTenantContext();
   saveAll();
   renderHistory();
-  alert(`${rec.kind} de ${rec.empName} (${rec.comp}) salva!`);
+  renderAllModuleManagers();
+  alert(`${rec.kind} de ${rec.empName} (${formatCompBR(rec.comp)}) salva!`);
 }
 
 function previewCurrentPayslip() { showReceiptModal(buildPayrollObject()); }
@@ -2978,16 +3518,17 @@ function calcVacation() {
   document.getElementById('vIrrf').textContent = money(irrf);
   document.getElementById('vNet').textContent = money(net);
 
-  const comp = (startDate && startDate.slice(0, 7)) || '2026-12';
+  const comp = document.getElementById('vComp')?.value || (startDate && startDate.slice(0, 7)) || '2026-11';
   lastVacReceipt = {
     id: `Ferias_${comp}_${emp.id}`, companyId: company.id, docType: 'RECIBO_FERIAS', kind: 'Recibo de Férias', comp,
     empId: emp.id, empName: emp.name, empCpf: emp.cpf, empPis: emp.pis || '', empCtps: emp.ctps || '',
     empRole: emp.role, empDept: emp.dept, empAdm: emp.adm, empSalary: sal,
-    vacMeta: { acqPeriod, startDate, endDate, returnDate, payDate, days, abonoDays },
+    vacMeta: { acqPeriod, startDate, endDate, returnDate, payDate, days, abonoDays, adv13, avg, deps },
     gross, inss, irrf, otherDesc: 0, net,
     bases: { inss: baseInss, irrf: taxableFerias, fgts: baseFgts, fgtsDeposit },
     lines
   };
+  refreshCompetenceUI();
 }
 
 // 3. 13º SALÁRIO
@@ -3058,15 +3599,17 @@ function calc13th() {
   document.getElementById('tIrrf').textContent = money(irrf);
   document.getElementById('tNet').textContent = money(net);
 
-  const comp = `${year}-${inst === '1' ? '11' : '12'}`;
+  const comp = document.getElementById('tComp')?.value || `${year}-${inst === '1' ? '11' : '12'}`;
   last13Receipt = {
     id: `13_${inst}_${comp}_${emp.id}`, companyId: company.id, docType: 'HOLERITE', kind: `13º Salário (${inst}ª)`, comp,
     empId: emp.id, empName: emp.name, empCpf: emp.cpf, empPis: emp.pis || '', empCtps: emp.ctps || '',
     empRole: emp.role, empDept: emp.dept, empAdm: emp.adm, empSalary: sal,
+    dec13Meta: { inst, avos, avg, paid1, deps, year },
     gross, inss, irrf, otherDesc, net,
     bases: { inss: baseInss, irrf: baseIrrf, fgts: baseFgts, fgtsDeposit },
     lines
   };
+  refreshCompetenceUI();
 }
 
 // 4. DESLIGAMENTO (TRCT PADRÃO CONTÁBIL)
@@ -3174,16 +3717,17 @@ function calcTermination() {
   document.getElementById('termFine').textContent = money(fgtsFine);
   document.getElementById('termNet').textContent = money(net);
 
-  const comp = (termDate && termDate.slice(0, 7)) || '2026-11';
+  const comp = document.getElementById('rComp')?.value || (termDate && termDate.slice(0, 7)) || '2026-11';
   lastTermReceipt = {
     id: `Rescisao_${comp}_${emp.id}`, companyId: company.id, docType: 'TRCT', kind: 'Rescisão (TRCT)', comp,
     empId: emp.id, empName: emp.name, empCpf: emp.cpf, empPis: emp.pis || '', empCtps: emp.ctps || '',
     empAddr: emp.addr || '', empRole: emp.role, empDept: emp.dept, empAdm: emp.adm, empSalary: sal,
-    trctMeta: { ...reasonLabels[reason], notice, noticeDate, termDate, fgtsBal, fgtsFine, fgtsMonth },
+    trctMeta: { ...reasonLabels[reason], reason, notice, noticeDate, termDate, workedDays, avos13, avosVac, expVacDays, fgtsBal, fgtsFine, fgtsMonth },
     gross, inss: totalInss, irrf: totalIrrf, otherDesc, net,
     bases: { inss: bInss + val13Prop, irrf: bIrrf + val13Prop, fgts: bFgts, fgtsDeposit: fgtsMonth },
     lines
   };
+  refreshCompetenceUI();
 }
 
 function applyTerminationStatusRule(rec) {
@@ -3205,6 +3749,7 @@ function saveSpecialReceipt(type) {
   const map = { 'Férias': lastVacReceipt, '13º Salário': last13Receipt, 'Rescisão': lastTermReceipt };
   const rec = map[type];
   if (!rec) return;
+  if (!assertCompetenceEditable(rec.comp)) return;
   allSavedReceipts = allSavedReceipts.filter(r => r.id !== rec.id);
   allSavedReceipts.unshift(structuredClone(rec));
   if (type === 'Rescisão') {
@@ -3215,9 +3760,10 @@ function saveSpecialReceipt(type) {
   syncTenantContext();
   saveAll();
   renderHistory();
+  renderAllModuleManagers();
   alert(type === 'Rescisão'
-    ? `TRCT (S-2299) de ${rec.empName} salvo! Status alterado automaticamente para INATIVO.`
-    : `Documento (${type}) de ${rec.empName} salvo!`);
+    ? `TRCT (S-2299) de ${rec.empName} (${formatCompBR(rec.comp)}) salvo! Status alterado automaticamente para INATIVO.`
+    : `Documento (${type}) de ${rec.empName} (${formatCompBR(rec.comp)}) salvo!`);
 }
 
 // 5. HISTÓRICO & RENDERIZAÇÃO CONTÁBIL OFICIAL
@@ -3251,11 +3797,14 @@ function renderHistory() {
 }
 
 function deleteReceipt(id) {
+  const rec = savedReceipts.find(r => r.id === id);
+  if (rec && !assertCompetenceEditable(rec.comp)) return;
   if (confirm('Excluir demonstrativo?')) {
     allSavedReceipts = allSavedReceipts.filter(r => r.id !== id);
     syncTenantContext();
     saveAll();
     renderHistory();
+    renderAllModuleManagers();
   }
 }
 
@@ -4858,11 +5407,22 @@ function boot() {
   document.getElementById('tDepDed').value = tables.depDeduction;
   document.getElementById('tSimpDed').value = tables.simplified;
   renderBands();
+  const openC = getCompanyCompState(company.id).openComp;
+  if (openC) {
+    ['pComp', 'vComp', 'tComp', 'rComp'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = openC;
+    });
+    sync13YearFromComp();
+  }
   loadOrInitPayroll();
   fillVacationEmp();
   fill13thEmp();
   fillTermEmp();
   renderHistory();
+  ['payroll', 'vacation', 'thirteenth', 'termination'].forEach(m => switchModuleSubtab(m, 'manager'));
+  refreshCompetenceUI();
+  renderAllModuleManagers();
   ensureSingleActivePanel();
 }
 
@@ -5001,6 +5561,427 @@ function handleManageCompaniesFromMenu() {
   closeCompanyMenu();
   const panelBtn = document.querySelector('button[data-panel="company"]');
   if (panelBtn) panelBtn.click();
+}
+
+
+// ============================================================
+// CONTROLE DE COMPETÊNCIA (ABRIR / FECHAR) E GERENCIADOR POR TELA
+// ============================================================
+let compControl = JSON.parse(localStorage.getItem('erp_dp_comp_control') || '{}');
+
+function formatCompBR(ym) {
+  if (!ym || !String(ym).includes('-')) return ym || '—';
+  const [y, m] = String(ym).split('-');
+  return `${m}/${y}`;
+}
+
+function sync13YearFromComp() {
+  const tComp = document.getElementById('tComp')?.value || '';
+  const tYear = document.getElementById('tYear');
+  if (tComp && tYear && tComp.length >= 4) {
+    tYear.value = tComp.slice(0, 4);
+  }
+}
+
+function getCompanyCompState(cid = company.id) {
+  const key = cid || 'default';
+  if (!compControl[key]) {
+    compControl[key] = {
+      openComp: '2026-11',
+      closedComps: ['2026-09', '2026-10']
+    };
+  }
+  if (!Array.isArray(compControl[key].closedComps)) {
+    compControl[key].closedComps = [];
+  }
+  return compControl[key];
+}
+
+function saveCompControlLocal() {
+  localStorage.setItem('erp_dp_comp_control', JSON.stringify(compControl));
+}
+
+function isCompetenceEditable(targetComp, cid = company.id) {
+  const st = getCompanyCompState(cid);
+  if (!st.openComp) {
+    return {
+      ok: false,
+      reason: 'Nenhuma competência está aberta no momento. Abra uma competência antes de lançar ou alterar.'
+    };
+  }
+  if (st.closedComps.includes(targetComp)) {
+    return {
+      ok: false,
+      reason: `A competência ${formatCompBR(targetComp)} está FECHADA. Feche a competência atual (${formatCompBR(st.openComp)}) e reabra ${formatCompBR(targetComp)} se precisar alterar.`
+    };
+  }
+  if (targetComp !== st.openComp) {
+    return {
+      ok: false,
+      reason: `A competência aberta atual é ${formatCompBR(st.openComp)}. Não é permitido alterar lançamentos de ${formatCompBR(targetComp)} sem fechar ${formatCompBR(st.openComp)} primeiro.`
+    };
+  }
+  return { ok: true, reason: '' };
+}
+
+function assertCompetenceEditable(targetComp) {
+  const check = isCompetenceEditable(targetComp);
+  if (!check.ok) {
+    alert(`🔒 Bloqueio de Competência\n\n${check.reason}`);
+    return false;
+  }
+  return true;
+}
+
+function closeCurrentCompetence() {
+  if (!company.id) return;
+  const st = getCompanyCompState(company.id);
+  if (!st.openComp) {
+    alert('Não há nenhuma competência aberta para fechar.');
+    return;
+  }
+  const closing = st.openComp;
+  if (!confirm(`Deseja FECHAR a competência ${formatCompBR(closing)}?\n\nApós fechar, nenhum lançamento de ${formatCompBR(closing)} poderá ser alterado até que ela seja reaberta.`)) {
+    return;
+  }
+  if (!st.closedComps.includes(closing)) {
+    st.closedComps.push(closing);
+    st.closedComps.sort();
+  }
+  st.openComp = '';
+  saveCompControlLocal();
+  saveAll();
+  refreshCompetenceUI();
+  renderAllModuleManagers();
+  alert(`Competência ${formatCompBR(closing)} fechada com sucesso! Agora você pode abrir outra competência.`);
+}
+
+function openCompetenceFromUI(mod) {
+  if (!company.id) return;
+  const st = getCompanyCompState(company.id);
+  const input = document.getElementById(`compTargetInput_${mod}`);
+  const target = input?.value || '';
+  if (!target) {
+    alert('Selecione o mês/ano da competência que deseja abrir.');
+    return;
+  }
+  if (st.openComp && st.openComp !== target) {
+    alert(
+      `🔒 Não é possível abrir ${formatCompBR(target)} agora.\n\n` +
+      `A competência ${formatCompBR(st.openComp)} ainda está ABERTA. Feche a competência atual primeiro.`
+    );
+    return;
+  }
+  const wasClosed = st.closedComps.includes(target);
+  if (wasClosed) {
+    if (!confirm(`A competência ${formatCompBR(target)} estava fechada. Deseja REABRIR esta competência para edição?`)) {
+      return;
+    }
+    st.closedComps = st.closedComps.filter(c => c !== target);
+  }
+  st.openComp = target;
+  saveCompControlLocal();
+  saveAll();
+  syncModuleToOpenComp(mod);
+  refreshCompetenceUI();
+  renderAllModuleManagers();
+  alert(`Competência ${formatCompBR(target)} aberta para movimentação!`);
+}
+
+function syncModuleToOpenComp(mod) {
+  const st = getCompanyCompState(company.id);
+  if (!st.openComp) return;
+  const fieldMap = {
+    payroll: 'pComp',
+    vacation: 'vComp',
+    thirteenth: 'tComp',
+    termination: 'rComp'
+  };
+  const el = document.getElementById(fieldMap[mod]);
+  if (el) el.value = st.openComp;
+  if (mod === 'payroll') loadOrInitPayroll();
+  if (mod === 'vacation') calcVacation();
+  if (mod === 'thirteenth') { sync13YearFromComp(); calc13th(); }
+  if (mod === 'termination') calcTermination();
+  refreshCompetenceUI();
+}
+
+function getModuleSelectedComp(mod) {
+  if (mod === 'payroll') return document.getElementById('pComp')?.value || '';
+  if (mod === 'vacation') return document.getElementById('vComp')?.value || (document.getElementById('vStart')?.value || '').slice(0, 7);
+  if (mod === 'thirteenth') return document.getElementById('tComp')?.value || `${document.getElementById('tYear')?.value || '2026'}-12`;
+  if (mod === 'termination') return document.getElementById('rComp')?.value || (document.getElementById('rDate')?.value || '').slice(0, 7);
+  return '';
+}
+
+function refreshCompetenceUI() {
+  const st = getCompanyCompState(company.id);
+  const topComp = document.getElementById('topComp');
+  if (topComp) {
+    topComp.textContent = st.openComp ? `${formatCompBR(st.openComp)} (Aberta)` : 'Nenhuma aberta';
+  }
+
+  ['payroll', 'vacation', 'thirteenth', 'termination'].forEach(mod => {
+    const badge = document.getElementById(`compBadge_${mod}`);
+    const hint = document.getElementById(`compHint_${mod}`);
+    const targetInput = document.getElementById(`compTargetInput_${mod}`);
+    const btnClose = document.getElementById(`btnCloseComp_${mod}`);
+    const banner = document.getElementById(`compLockBanner_${mod}`);
+    const bannerMsg = document.getElementById(`compLockMsg_${mod}`);
+
+    if (badge) {
+      if (st.openComp) {
+        badge.className = 'comp-badge-open';
+        badge.textContent = `🔓 Competência: ${formatCompBR(st.openComp)}`;
+      } else {
+        badge.className = 'comp-badge-closed';
+        badge.textContent = '🔒 Sem Competência Aberta';
+      }
+    }
+    if (hint) {
+      hint.textContent = st.openComp
+        ? `Apenas ${formatCompBR(st.openComp)} pode ser salva ou alterada.`
+        : 'Abra uma competência para lançar ou alterar.';
+    }
+    if (targetInput && !targetInput.value && st.openComp) {
+      targetInput.value = st.openComp;
+    }
+    if (btnClose) {
+      btnClose.disabled = !st.openComp;
+    }
+
+    const selectedComp = getModuleSelectedComp(mod);
+    const check = isCompetenceEditable(selectedComp);
+    if (banner && bannerMsg) {
+      if (!check.ok) {
+        bannerMsg.textContent = `🔒 ${check.reason}`;
+        banner.classList.add('visible');
+      } else {
+        banner.classList.remove('visible');
+      }
+    }
+  });
+}
+
+function getReceiptsByModule(mod) {
+  return savedReceipts.filter(r => {
+    if (mod === 'payroll') return String(r.id).startsWith('Folha_');
+    if (mod === 'vacation') return r.docType === 'RECIBO_FERIAS' || String(r.id).startsWith('Ferias_');
+    if (mod === 'thirteenth') return String(r.id).startsWith('13_') || String(r.kind || '').includes('13º');
+    if (mod === 'termination') return r.docType === 'TRCT' || String(r.id).startsWith('Rescisao_');
+    return false;
+  });
+}
+
+function renderModuleSavedManager(mod) {
+  const tb = document.querySelector(`#mgrTable_${mod} tbody`);
+  const countBadge = document.getElementById(`mgrCount_${mod}`);
+  if (!tb) return;
+
+  const q = (document.getElementById(`mgrSearch_${mod}`)?.value || '').toLowerCase().trim();
+  const compFilter = document.getElementById(`mgrComp_${mod}`)?.value || '';
+  const st = getCompanyCompState(company.id);
+
+  const list = getReceiptsByModule(mod).filter(r => {
+    const matchText = !q ||
+      String(r.empName || '').toLowerCase().includes(q) ||
+      String(r.empCpf || '').toLowerCase().includes(q) ||
+      String(r.kind || '').toLowerCase().includes(q);
+    const matchComp = !compFilter || r.comp === compFilter;
+    return matchText && matchComp;
+  });
+
+  const allModCount = getReceiptsByModule(mod).length;
+  const tabBadge = document.getElementById(`subtabCount_${mod}`);
+  if (tabBadge) tabBadge.textContent = String(allModCount);
+  if (countBadge) countBadge.textContent = `${list.length} registro(s)`;
+
+  const sumCountEl = document.getElementById(`mgrSumCount_${mod}`);
+  const sumGrossEl = document.getElementById(`mgrSumGross_${mod}`);
+  const sumTaxEl = document.getElementById(`mgrSumTax_${mod}`);
+  const sumNetEl = document.getElementById(`mgrSumNet_${mod}`);
+  if (sumCountEl) sumCountEl.textContent = `${list.length} lançamento(s)`;
+  if (sumGrossEl) sumGrossEl.textContent = money(list.reduce((acc, r) => acc + (Number(r.gross) || 0), 0));
+  if (sumTaxEl) sumTaxEl.textContent = money(list.reduce((acc, r) => acc + (Number(r.inss) || 0) + (Number(r.irrf) || 0), 0));
+  if (sumNetEl) sumNetEl.textContent = money(list.reduce((acc, r) => acc + (Number(r.net) || 0), 0));
+
+  if (!list.length) {
+    tb.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:18px">Nenhum lançamento salvo encontrado para os filtros informados.</td></tr>';
+    return;
+  }
+
+  tb.innerHTML = list.map(r => {
+    const isOpen = st.openComp === r.comp;
+    const statusHtml = isOpen
+      ? '<span class="comp-badge-open" style="font-size:11px;padding:2px 8px">🔓 Aberta</span>'
+      : '<span class="comp-badge-closed" style="font-size:11px;padding:2px 8px">🔒 Fechada</span>';
+
+    return `
+      <tr>
+        <td><b>${formatCompBR(r.comp)}</b></td>
+        <td><span class="badge b-indigo">${getFriendlyLaunchIcon(mod)} ${esc(r.kind)}</span></td>
+        <td>${esc(r.empName)}</td>
+        <td style="color:var(--success-text);font-weight:700">${money(r.gross)}</td>
+        <td>${money((Number(r.inss) || 0) + (Number(r.irrf) || 0))}</td>
+        <td style="color:var(--success-text);font-weight:700">${money(r.net)}</td>
+        <td>${statusHtml}</td>
+        <td>
+          <div class="actions-cell">
+            <button type="button" class="btn btn-ghost btn-sm" onclick="loadSavedReceiptIntoModule('${mod}', '${r.id}')" title="Alterar lançamento">✏️ Alterar</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="openReceiptById('${r.id}')" title="Imprimir recibo">🖨️</button>
+            <button type="button" class="btn btn-danger-soft btn-sm" onclick="deleteModuleReceipt('${mod}', '${r.id}')" title="Excluir lançamento">🗑️</button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function renderAllModuleManagers() {
+  ['payroll', 'vacation', 'thirteenth', 'termination'].forEach(renderModuleSavedManager);
+}
+
+function clearModuleManagerFilter(mod) {
+  const s = document.getElementById(`mgrSearch_${mod}`);
+  const c = document.getElementById(`mgrComp_${mod}`);
+  if (s) s.value = '';
+  if (c) c.value = '';
+  renderModuleSavedManager(mod);
+}
+
+function loadSavedReceiptIntoModule(mod, id) {
+  const rec = savedReceipts.find(r => r.id === id);
+  if (!rec) return;
+
+  if (mod === 'payroll') {
+    const pType = String(rec.kind || '').replace('Folha ', '') || 'Mensal';
+    document.getElementById('pComp').value = rec.comp;
+    if (document.getElementById('pType')) document.getElementById('pType').value = pType;
+    document.getElementById('pEmployee').value = rec.empId;
+    loadOrInitPayroll();
+  } else if (mod === 'vacation') {
+    document.getElementById('vEmployee').value = rec.empId;
+    if (document.getElementById('vComp')) document.getElementById('vComp').value = rec.comp;
+    if (rec.vacMeta) {
+      if (rec.vacMeta.acqPeriod) document.getElementById('vAcqPeriod').value = rec.vacMeta.acqPeriod;
+      if (rec.vacMeta.startDate) document.getElementById('vStart').value = rec.vacMeta.startDate;
+      if (rec.vacMeta.days) document.getElementById('vDays').value = rec.vacMeta.days;
+      if (rec.vacMeta.abonoDays != null) document.getElementById('vAbono').value = rec.vacMeta.abonoDays;
+      if (rec.vacMeta.adv13 != null) document.getElementById('vAdv13').value = rec.vacMeta.adv13;
+      if (rec.vacMeta.avg != null) document.getElementById('vAvg').value = rec.vacMeta.avg;
+      if (rec.vacMeta.deps != null) document.getElementById('vDeps').value = rec.vacMeta.deps;
+    }
+    document.getElementById('vSalary').value = rec.empSalary;
+    calcVacation();
+  } else if (mod === 'thirteenth') {
+    document.getElementById('tEmployee').value = rec.empId;
+    if (document.getElementById('tComp')) document.getElementById('tComp').value = rec.comp;
+    if (rec.dec13Meta) {
+      if (rec.dec13Meta.inst) document.getElementById('tInstallment').value = rec.dec13Meta.inst;
+      if (rec.dec13Meta.avos) document.getElementById('tAvos').value = rec.dec13Meta.avos;
+      if (rec.dec13Meta.avg != null) document.getElementById('tAvg').value = rec.dec13Meta.avg;
+      if (rec.dec13Meta.paid1 != null) document.getElementById('tPaid1').value = rec.dec13Meta.paid1;
+      if (rec.dec13Meta.deps != null) document.getElementById('tDeps').value = rec.dec13Meta.deps;
+      if (rec.dec13Meta.year) document.getElementById('tYear').value = rec.dec13Meta.year;
+    }
+    document.getElementById('tSalary').value = rec.empSalary;
+    calc13th();
+  } else if (mod === 'termination') {
+    document.getElementById('rEmployee').value = rec.empId;
+    if (document.getElementById('rComp')) document.getElementById('rComp').value = rec.comp;
+    if (rec.trctMeta) {
+      if (rec.trctMeta.reason) document.getElementById('rReason').value = rec.trctMeta.reason;
+      if (rec.trctMeta.notice) document.getElementById('rNotice').value = rec.trctMeta.notice;
+      if (rec.trctMeta.noticeDate) document.getElementById('rNoticeDate').value = rec.trctMeta.noticeDate;
+      if (rec.trctMeta.termDate) document.getElementById('rDate').value = rec.trctMeta.termDate;
+      if (rec.trctMeta.workedDays != null) document.getElementById('rWorkedDays').value = rec.trctMeta.workedDays;
+      if (rec.trctMeta.avos13 != null) document.getElementById('rAvos13').value = rec.trctMeta.avos13;
+      if (rec.trctMeta.avosVac != null) document.getElementById('rAvosVac').value = rec.trctMeta.avosVac;
+      if (rec.trctMeta.expVacDays != null) document.getElementById('rExpiredVacDays').value = rec.trctMeta.expVacDays;
+      if (rec.trctMeta.fgtsBal != null) document.getElementById('rFgtsBalance').value = rec.trctMeta.fgtsBal;
+    }
+    document.getElementById('rSalary').value = rec.empSalary;
+    calcTermination();
+  }
+
+  switchModuleSubtab(mod, 'launch');
+  refreshCompetenceUI();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function deleteModuleReceipt(mod, id) {
+  const rec = savedReceipts.find(r => r.id === id);
+  if (!rec) return;
+  if (!assertCompetenceEditable(rec.comp)) return;
+  if (!confirm(`Excluir lançamento de ${rec.empName} (${formatCompBR(rec.comp)})?`)) return;
+  allSavedReceipts = allSavedReceipts.filter(r => r.id !== id);
+  syncTenantContext();
+  saveAll();
+  renderHistory();
+  renderAllModuleManagers();
+}
+
+
+function switchModuleSubtab(mod, tab = 'launch') {
+  ['launch', 'manager'].forEach(t => {
+    const btn = document.getElementById(`subtabBtn_${mod}_${t}`);
+    const pane = document.getElementById(`subpane_${mod}_${t}`);
+    const isActive = t === tab;
+    if (btn) {
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-selected', String(isActive));
+    }
+    if (pane) {
+      pane.classList.toggle('active', isActive);
+    }
+  });
+  if (tab === 'manager') {
+    renderModuleSavedManager(mod);
+  }
+}
+
+
+function startNewModuleLaunch(mod) {
+  const st = getCompanyCompState(company.id);
+  if (st.openComp) {
+    const fieldMap = { payroll: 'pComp', vacation: 'vComp', thirteenth: 'tComp', termination: 'rComp' };
+    const el = document.getElementById(fieldMap[mod]);
+    if (el) el.value = st.openComp;
+  }
+  if (mod === 'payroll') {
+    loadOrInitPayroll();
+  } else if (mod === 'vacation') {
+    fillVacationEmp();
+  } else if (mod === 'thirteenth') {
+    sync13YearFromComp();
+    fill13thEmp();
+  } else if (mod === 'termination') {
+    fillTermEmp();
+  }
+  switchModuleSubtab(mod, 'launch');
+  refreshCompetenceUI();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+document.addEventListener('click', (e) => {
+  const sideBtn = e.target.closest('aside button[data-panel]');
+  if (!sideBtn) return;
+  const panelId = sideBtn.dataset.panel;
+  if (['payroll', 'vacation', 'thirteenth', 'termination'].includes(panelId)) {
+    switchModuleSubtab(panelId, 'manager');
+    renderModuleSavedManager(panelId);
+  }
+});
+
+
+function getFriendlyLaunchIcon(mod) {
+  const icons = {
+    payroll: '🧾',
+    vacation: '🏖️',
+    thirteenth: '🎄',
+    termination: '🚪'
+  };
+  return icons[mod] || '📄';
 }
 
 </script>
