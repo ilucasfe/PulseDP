@@ -825,26 +825,77 @@ body:not(.auth-locked) .app{display:grid}
   display: flex;
 }
 
+
+.login-switch-row {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.login-link-btn {
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+}
+.login-link-btn:hover {
+  color: var(--primary-hover);
+}
+.email-verify-box {
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--primary-border);
+  background: var(--primary-soft);
+  margin-bottom: 12px;
+}
+.email-verify-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary);
+  margin-bottom: 4px;
+}
+.email-verify-text {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin: 0 0 8px 0;
+}
+.email-verify-code-pill {
+  font-size: 12px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px dashed var(--primary);
+  color: var(--text);
+}
+
 </style>
 </head>
 <body class="auth-locked">
 
 <!-- TELA DE LOGIN -->
 <div id="loginScreen">
-  <form class="login-card" onsubmit="handleLogin(event)">
+  <!-- TELA 1: LOGIN (E-MAIL E SENHA) -->
+  <form id="authLoginView" class="login-card" onsubmit="handleLogin(event)">
     <div class="login-brand">
       <div class="brand-logo">P</div>
       <div>
         <h2>PulseDP</h2>
-        <span>Acesso Vinculado ao Escritório Contábil</span>
+        <span>Entrar na Conta do Escritório</span>
       </div>
     </div>
 
-    <div id="loginError" class="login-error">Usuário, senha ou vínculo de escritório inválidos.</div>
+    <div id="loginError" class="login-error">E-mail ou senha inválidos.</div>
 
     <div class="login-field">
-      <label for="loginUser">Usuário de Acesso</label>
-      <input id="loginUser" type="text" autocomplete="username" placeholder="Digite seu login (ex.: admin)" required>
+      <label for="loginEmail">E-mail</label>
+      <input id="loginEmail" type="email" autocomplete="email" placeholder="seu.email@escritorio.com.br" required>
     </div>
 
     <div class="login-field">
@@ -852,39 +903,79 @@ body:not(.auth-locked) .app{display:grid}
       <input id="loginPass" type="password" autocomplete="current-password" placeholder="••••••••" required>
     </div>
 
-    <button class="btn btn-primary login-btn" type="submit">Entrar no Escritório</button>
+    <button class="btn btn-primary login-btn" type="submit">Entrar</button>
 
-    <button type="button" class="btn btn-ghost login-btn" style="margin-top:8px" onclick="toggleLoginOfficeRegister(true)">🏢 Cadastrar Novo Escritório</button>
+    <div class="login-switch-row">
+      <span>Não tem conta?</span>
+      <button type="button" class="login-link-btn" onclick="switchAuthScreen('register')">Criar conta</button>
+    </div>
 
-    <div id="loginOfficeRegisterBox" class="login-reg-box" style="display:none">
-      <div class="login-reg-head">
-        <strong>Novo Escritório Contábil</strong>
-        <button type="button" class="btn btn-ghost btn-sm" onclick="toggleLoginOfficeRegister(false)">✕</button>
+    <div class="login-foot">Acesso por e-mail e senha • Isolado por Escritório</div>
+  </form>
+
+  <!-- TELA 2: CRIAR CONTA COM VALIDAÇÃO DE E-MAIL -->
+  <form id="authRegisterView" class="login-card" style="display:none" onsubmit="handleCreateAccountRequest(event)">
+    <div class="login-brand">
+      <div class="brand-logo">P</div>
+      <div>
+        <h2>Criar Conta</h2>
+        <span>Cadastro com Validação de E-mail</span>
       </div>
+    </div>
+
+    <div id="registerFeedback" class="login-error" style="display:none"></div>
+
+    <div id="registerStepDetails">
       <div class="login-field">
-        <label for="regOfficeName">Nome / Razão Social do Escritório *</label>
-        <input id="regOfficeName" type="text" placeholder="Ex.: CONTABILIDADE NORTE LTDA">
+        <label for="regEmail">E-mail de Acesso *</label>
+        <input id="regEmail" type="email" autocomplete="email" placeholder="contato@escritorio.com.br" required>
       </div>
+
+      <div class="login-field">
+        <label for="regPass">Senha *</label>
+        <input id="regPass" type="password" autocomplete="new-password" placeholder="Mínimo 6 caracteres" required>
+      </div>
+
+      <div class="login-field">
+        <label for="regOfficeName">Nome do Escritório *</label>
+        <input id="regOfficeName" type="text" placeholder="Ex.: CONTABILIDADE NORTE LTDA" required>
+      </div>
+
       <div class="login-field">
         <label for="regOfficeCnpj">CNPJ / CRC do Escritório *</label>
-        <input id="regOfficeCnpj" type="text" placeholder="00.000.000/0001-00">
+        <input id="regOfficeCnpj" type="text" placeholder="00.000.000/0001-00" required>
       </div>
+
       <div class="login-field">
         <label for="regOfficeCity">Cidade / UF</label>
         <input id="regOfficeCity" type="text" placeholder="Ex.: Londrina - PR">
       </div>
-      <div class="login-field">
-        <label for="regOfficeUser">Usuário de Acesso *</label>
-        <input id="regOfficeUser" type="text" placeholder="Ex.: gestor.norte">
-      </div>
-      <div class="login-field">
-        <label for="regOfficePass">Senha de Acesso *</label>
-        <input id="regOfficePass" type="password" placeholder="Defina uma senha">
-      </div>
-      <button type="button" class="btn btn-primary login-btn" onclick="handleRegisterOfficeFromLogin()">✅ Cadastrar Escritório e Entrar</button>
+
+      <button class="btn btn-primary login-btn" type="submit">Enviar Código de Validação</button>
     </div>
 
-    <div class="login-foot">Acesso isolado por Escritório • Apenas empresas vinculadas</div>
+    <div id="registerStepVerify" style="display:none">
+      <div class="email-verify-box">
+        <div class="email-verify-title">📧 Validação de E-mail</div>
+        <p class="email-verify-text" id="verifyEmailTargetText">Enviamos um código de 6 dígitos para o e-mail informado.</p>
+        <div class="email-verify-code-pill" id="verifyPreviewCodeBox" style="display:none">
+          Código de verificação: <strong id="verifyCodeHintValue">------</strong>
+        </div>
+      </div>
+
+      <div class="login-field">
+        <label for="regVerifyCode">Código de Validação (6 dígitos) *</label>
+        <input id="regVerifyCode" type="text" maxlength="6" inputmode="numeric" placeholder="000000">
+      </div>
+
+      <button type="button" class="btn btn-primary login-btn" onclick="handleConfirmEmailAndCreateAccount()">✅ Validar E-mail e Criar Conta</button>
+      <button type="button" class="btn btn-ghost login-btn" style="margin-top:8px" onclick="backToAccountDetailsStep()">← Alterar E-mail ou Dados</button>
+    </div>
+
+    <div class="login-switch-row">
+      <span>Já tem conta?</span>
+      <button type="button" class="login-link-btn" onclick="switchAuthScreen('login')">Entrar</button>
+    </div>
   </form>
 </div>
 
@@ -2327,7 +2418,7 @@ body:not(.auth-locked) .app{display:grid}
                   <option value="Analista DP / Folha">Analista DP / Folha</option>
                 </select>
               </div>
-              <div><label>Login de Acesso <span class="req">*</span></label><input id="uLogin" placeholder="Ex.: joao.dp"></div>
+              <div><label>E-mail de Acesso <span class="req">*</span></label><input id="uEmail" type="email" placeholder="Ex.: joao@escritorio.com.br"></div>
               <div><label>Senha <span class="req">*</span></label><input id="uPass" type="text" placeholder="Senha de acesso"></div>
             </div>
             <div style="margin-top:12px;display:flex;gap:8px">
@@ -2336,7 +2427,7 @@ body:not(.auth-locked) .app{display:grid}
 
             <div class="tablewrap" style="margin-top:14px">
               <table id="usersTable" style="min-width:auto">
-                <thead><tr><th>Login</th><th>Usuário</th><th>Escritório Vinculado</th><th>Ações</th></tr></thead>
+                <thead><tr><th>E-mail</th><th>Usuário</th><th>Escritório Vinculado</th><th>Ações</th></tr></thead>
                 <tbody></tbody>
               </table>
             </div>
@@ -2629,9 +2720,9 @@ const initOffices = [
 ];
 
 const initAccessUsers = [
-  { id: 'usr_admin', user: 'admin', pass: '1234', fullName: 'Administrador Matriz', role: 'Administrador Escritório', officeId: 'esc_matriz' },
-  { id: 'usr_rh', user: 'rh', pass: 'rh2026', fullName: 'Analista RH Matriz', role: 'Analista DP / Folha', officeId: 'esc_matriz' },
-  { id: 'usr_filial', user: 'parana', pass: '1234', fullName: 'Gestor Escritório Paraná', role: 'Administrador Escritório', officeId: 'esc_filial' }
+  { id: 'usr_admin', email: 'admin@pulsedp.com.br', user: 'admin@pulsedp.com.br', pass: '1234', fullName: 'Administrador Matriz', role: 'Administrador Escritório', officeId: 'esc_matriz', emailVerified: true },
+  { id: 'usr_rh', email: 'rh@pulsedp.com.br', user: 'rh@pulsedp.com.br', pass: 'rh2026', fullName: 'Analista RH Matriz', role: 'Analista DP / Folha', officeId: 'esc_matriz', emailVerified: true },
+  { id: 'usr_filial', email: 'parana@pulsedp.com.br', user: 'parana@pulsedp.com.br', pass: '1234', fullName: 'Gestor Escritório Paraná', role: 'Administrador Escritório', officeId: 'esc_filial', emailVerified: true }
 ];
 
 const initCompanies = [
@@ -3219,7 +3310,7 @@ function renderOfficesAndUsers() {
       const off = offices.find(o => o.id === u.officeId);
       return `
         <tr>
-          <td><b>${esc(u.user)}</b></td>
+          <td><b>${esc(u.email || u.user)}</b></td>
           <td>${esc(u.fullName || u.user)}<br><span style="font-size:11px;color:var(--text-muted)">${esc(u.role || 'Analista')}</span></td>
           <td><span class="badge b-indigo">${esc(off ? off.name : 'Sem escritório')}</span></td>
           <td>
@@ -3286,7 +3377,7 @@ function deleteOffice(id) {
 function resetUserForm() {
   editUserId = null;
   document.getElementById('userFormTitle').textContent = 'Vincular Usuário de Acesso ao Escritório';
-  ['uFullName', 'uLogin', 'uPass'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  ['uFullName', 'uEmail', 'uPass'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
   const sel = document.getElementById('uOfficeId');
   if (sel) sel.value = getCurrentOfficeId();
 }
@@ -3295,11 +3386,12 @@ function editAccessUser(id) {
   const u = accessUsers.find(x => x.id === id);
   if (!u) return;
   editUserId = id;
-  document.getElementById('userFormTitle').textContent = `Editar Acesso (${u.user})`;
+  const uEmailVal = u.email || u.user || '';
+  document.getElementById('userFormTitle').textContent = `Editar Acesso (${uEmailVal})`;
   document.getElementById('uOfficeId').value = u.officeId;
   document.getElementById('uFullName').value = u.fullName || '';
   document.getElementById('uRole').value = u.role || 'Analista DP / Folha';
-  document.getElementById('uLogin').value = u.user;
+  document.getElementById('uEmail').value = uEmailVal;
   document.getElementById('uPass').value = u.pass;
 }
 
@@ -3307,19 +3399,21 @@ function saveAccessUser() {
   const officeId = document.getElementById('uOfficeId').value;
   const fullName = document.getElementById('uFullName').value.trim();
   const role = document.getElementById('uRole').value;
-  const user = document.getElementById('uLogin').value.trim().toLowerCase();
+  const email = document.getElementById('uEmail').value.trim().toLowerCase();
   const pass = document.getElementById('uPass').value.trim();
 
   if (!officeId) { alert('O acesso precisa obrigatoriamente estar vinculado a um escritório.'); return; }
-  if (!user || !pass) { alert('Informe o login e a senha de acesso.'); return; }
+  if (!email || !pass) { alert('Informe o e-mail e a senha de acesso.'); return; }
 
-  const dup = accessUsers.find(x => x.id !== editUserId && x.user.toLowerCase() === user);
-  if (dup) { alert(`Já existe um usuário com o login "${user}".`); return; }
+  const dup = accessUsers.find(x => x.id !== editUserId && String(x.email || x.user || '').toLowerCase() === email);
+  if (dup) { alert(`Já existe um usuário com o e-mail "${email}".`); return; }
 
   if (editUserId) {
-    accessUsers = accessUsers.map(u => u.id === editUserId ? { ...u, officeId, fullName: fullName || user, role, user, pass } : u);
-    if (currentSession && currentSession.user.toLowerCase() === user) {
+    accessUsers = accessUsers.map(u => u.id === editUserId ? { ...u, officeId, fullName: fullName || email, role, email, user: email, pass, emailVerified: true } : u);
+    if (currentSession && String(currentSession.email || currentSession.user || '').toLowerCase() === email) {
       currentSession.officeId = officeId;
+      currentSession.email = email;
+      currentSession.user = email;
       try {
         sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(currentSession));
         localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(currentSession));
@@ -3328,7 +3422,7 @@ function saveAccessUser() {
       boot();
     }
   } else {
-    accessUsers.push({ id: 'usr_' + Date.now(), officeId, fullName: fullName || user, role, user, pass });
+    accessUsers.push({ id: 'usr_' + Date.now(), officeId, fullName: fullName || email, role, email, user: email, pass, emailVerified: true });
   }
   resetUserForm();
   renderOfficesAndUsers();
@@ -5474,26 +5568,199 @@ function hideLoginScreen() {
   ensureSingleActivePanel();
 }
 
+let pendingEmailVerification = null;
+
+function switchAuthScreen(mode = 'login') {
+  const loginForm = document.getElementById('authLoginView');
+  const regForm = document.getElementById('authRegisterView');
+  const loginErr = document.getElementById('loginError');
+  const regFb = document.getElementById('registerFeedback');
+  if (loginErr) loginErr.classList.remove('show');
+  if (regFb) { regFb.style.display = 'none'; regFb.classList.remove('show'); }
+
+  if (mode === 'register') {
+    if (loginForm) loginForm.style.display = 'none';
+    if (regForm) regForm.style.display = 'block';
+    backToAccountDetailsStep();
+    setTimeout(() => document.getElementById('regEmail')?.focus(), 40);
+  } else {
+    if (regForm) regForm.style.display = 'none';
+    if (loginForm) loginForm.style.display = 'block';
+    setTimeout(() => document.getElementById('loginEmail')?.focus(), 40);
+  }
+}
+
+function backToAccountDetailsStep() {
+  const dStep = document.getElementById('registerStepDetails');
+  const vStep = document.getElementById('registerStepVerify');
+  const regFb = document.getElementById('registerFeedback');
+  if (dStep) dStep.style.display = 'block';
+  if (vStep) vStep.style.display = 'none';
+  if (regFb) { regFb.style.display = 'none'; regFb.classList.remove('show'); }
+}
+
+function showRegisterFeedback(msg, isError = true) {
+  const el = document.getElementById('registerFeedback');
+  if (!el) return;
+  el.textContent = msg;
+  el.style.display = 'block';
+  el.style.background = isError ? 'var(--danger-soft)' : 'var(--success-soft)';
+  el.style.color = isError ? 'var(--danger-text)' : 'var(--success-text)';
+  el.style.borderColor = isError ? '#fecaca' : 'var(--success-border)';
+  el.classList.add('show');
+}
+
+function handleCreateAccountRequest(ev) {
+  if (ev) ev.preventDefault();
+  const email = (document.getElementById('regEmail')?.value || '').trim().toLowerCase();
+  const pass = (document.getElementById('regPass')?.value || '').trim();
+  const officeName = (document.getElementById('regOfficeName')?.value || '').trim().toUpperCase();
+  const officeCnpj = (document.getElementById('regOfficeCnpj')?.value || '').trim();
+  const officeCity = (document.getElementById('regOfficeCity')?.value || '').trim();
+
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  if (!emailRegex.test(email)) {
+    showRegisterFeedback('Informe um endereço de e-mail válido para validação.', true);
+    document.getElementById('regEmail')?.focus();
+    return;
+  }
+  if (pass.length < 4) {
+    showRegisterFeedback('A senha deve ter pelo menos 4 caracteres.', true);
+    document.getElementById('regPass')?.focus();
+    return;
+  }
+  if (!officeName || !officeCnpj) {
+    showRegisterFeedback('Informe o Nome do Escritório e o CNPJ / CRC.', true);
+    return;
+  }
+  const alreadyExists = accessUsers.some(u =>
+    String(u.email || u.user || '').toLowerCase() === email
+  );
+  if (alreadyExists) {
+    showRegisterFeedback('Este e-mail já possui conta cadastrada. Use a tela Entrar.', true);
+    return;
+  }
+
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  pendingEmailVerification = {
+    email,
+    pass,
+    officeName,
+    officeCnpj,
+    officeCity,
+    code,
+    expiresAt: Date.now() + 10 * 60 * 1000
+  };
+
+  document.getElementById('registerStepDetails').style.display = 'none';
+  document.getElementById('registerStepVerify').style.display = 'block';
+  document.getElementById('verifyEmailTargetText').textContent =
+    `Enviamos um código de validação de 6 dígitos para ${email}.`;
+  const hintBox = document.getElementById('verifyPreviewCodeBox');
+  const hintVal = document.getElementById('verifyCodeHintValue');
+  if (hintBox && hintVal) {
+    hintVal.textContent = code;
+    hintBox.style.display = 'block';
+  }
+  const codeInput = document.getElementById('regVerifyCode');
+  if (codeInput) {
+    codeInput.value = '';
+    setTimeout(() => codeInput.focus(), 40);
+  }
+  showRegisterFeedback(`Código de validação gerado para ${email}. Confirme abaixo para ativar a conta.`, false);
+}
+
+function handleConfirmEmailAndCreateAccount() {
+  const codeInput = (document.getElementById('regVerifyCode')?.value || '').trim();
+  if (!pendingEmailVerification) {
+    showRegisterFeedback('Sessão de validação expirada. Preencha os dados novamente.', true);
+    backToAccountDetailsStep();
+    return;
+  }
+  if (Date.now() > pendingEmailVerification.expiresAt) {
+    pendingEmailVerification = null;
+    showRegisterFeedback('O código de validação expirou. Gere um novo código.', true);
+    backToAccountDetailsStep();
+    return;
+  }
+  if (codeInput !== pendingEmailVerification.code) {
+    showRegisterFeedback('Código de validação inválido. Confira os 6 dígitos e tente novamente.', true);
+    document.getElementById('regVerifyCode')?.focus();
+    return;
+  }
+
+  const { email, pass, officeName, officeCnpj, officeCity } = pendingEmailVerification;
+  pendingEmailVerification = null;
+
+  const officeId = 'esc_' + Date.now();
+  offices.push({
+    id: officeId,
+    name: officeName,
+    cnpj: officeCnpj,
+    city: officeCity,
+    resp: email
+  });
+  accessUsers.push({
+    id: 'usr_' + Date.now(),
+    email,
+    user: email,
+    pass,
+    fullName: officeName,
+    role: 'Administrador Escritório',
+    officeId,
+    emailVerified: true
+  });
+
+  currentSession = {
+    email,
+    user: email,
+    fullName: officeName,
+    role: 'Administrador Escritório',
+    officeId,
+    emailVerified: true,
+    loginAt: Date.now()
+  };
+  setStoredSession(currentSession);
+  activeCompanyId = '';
+  localStorage.removeItem('erp_dp_active_company');
+
+  syncTenantContext();
+  hideLoginScreen();
+  boot();
+  promptFirstCompanyIfNeeded(true);
+  saveAll({ syncCloud: true, notifyCloud: false });
+}
+
 function handleLogin(ev) {
   if (ev) ev.preventDefault();
-  const uInput = document.getElementById('loginUser');
+  const eInput = document.getElementById('loginEmail');
   const pInput = document.getElementById('loginPass');
   const err = document.getElementById('loginError');
-  const userVal = (uInput?.value || '').trim().toLowerCase();
+  const emailVal = (eInput?.value || '').trim().toLowerCase();
   const passVal = (pInput?.value || '').trim();
 
   const matched = accessUsers.find(u =>
-    String(u.user || '').toLowerCase() === userVal &&
+    String(u.email || u.user || '').toLowerCase() === emailVal &&
     String(u.pass || '') === passVal &&
     offices.some(o => o.id === u.officeId)
   );
 
   if (matched) {
+    if (matched.emailVerified === false) {
+      if (err) {
+        err.textContent = 'Este e-mail ainda não foi validado. Crie ou valide a conta na tela Criar conta.';
+        err.classList.add('show');
+      }
+      return;
+    }
+    const resolvedEmail = String(matched.email || matched.user || '').toLowerCase();
     currentSession = {
-      user: matched.user,
-      fullName: matched.fullName || matched.user,
+      email: resolvedEmail,
+      user: resolvedEmail,
+      fullName: matched.fullName || resolvedEmail,
       role: matched.role || 'Administrador Escritório',
       officeId: matched.officeId,
+      emailVerified: true,
       loginAt: Date.now()
     };
     setStoredSession(currentSession);
@@ -5507,7 +5774,7 @@ function handleLogin(ev) {
     pullFromVercel(false, false);
   } else {
     if (err) {
-      err.textContent = 'Usuário, senha ou vínculo de escritório inválidos.';
+      err.textContent = 'E-mail ou senha inválidos.';
       err.classList.add('show');
     }
     if (pInput) { pInput.value = ''; pInput.focus(); }
@@ -5515,22 +5782,27 @@ function handleLogin(ev) {
 }
 
 function logoutSystem() {
-  const prevUser = currentSession?.user || '';
+  const prevEmail = currentSession?.email || currentSession?.user || '';
   currentSession = null;
   setStoredSession(null);
-  showLoginScreen(prevUser);
+  switchAuthScreen('login');
+  const eInput = document.getElementById('loginEmail');
+  if (eInput && prevEmail) eInput.value = prevEmail;
+  showLoginScreen('');
 }
 
 function checkAuthSession() {
   const sess = getStoredSession();
-  if (sess && sess.user && sess.officeId) {
-    currentSession = sess;
-    setStoredSession(sess);
+  if (sess && (sess.email || sess.user) && sess.officeId) {
+    const emailNorm = String(sess.email || sess.user).toLowerCase();
+    currentSession = { ...sess, email: emailNorm, user: emailNorm };
+    setStoredSession(currentSession);
     syncTenantContext();
     hideLoginScreen();
     return true;
   }
   currentSession = null;
+  switchAuthScreen('login');
   showLoginScreen('');
   return false;
 }
