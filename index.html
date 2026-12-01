@@ -1045,19 +1045,16 @@ body:not(.auth-locked) .app{display:grid}
   </aside>
 
   <div class="main-wrap">
-    <header>
-      <div class="header-left-inline" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-        <div class="pill header-office-pill" style="background:var(--primary-soft);border-color:var(--primary-border)">
+    <header style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:nowrap;overflow-x:auto">
+      <div class="header-left-inline" style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+        <div class="pill header-office-pill" style="background:var(--primary-soft);border-color:var(--primary-border);white-space:nowrap">
           🏢 Escritório: <b id="topOfficeName">—</b>
         </div>
-        <div class="pill" style="background:var(--surface-2);border-color:var(--border)">
-          🏬 Empresa: <b id="topCompanyName">—</b>
-        </div>
-        <span id="topCompanyCountdownBadge" class="badge b-red" style="display:none;font-size:12px;padding:5px 10px">
+        <span id="topCompanyCountdownBadge" class="badge b-red" style="display:none;font-size:11.5px;padding:4px 9px;white-space:nowrap">
           ⏳ Bloqueio em <b id="topCompanyCountdownVal">01:00</b>
         </span>
       </div>
-      <div class="header-pills">
+      <div class="header-pills" style="display:flex;align-items:center;gap:6px;flex-wrap:nowrap;flex-shrink:0">
         <div class="pill"><span class="dot-live"></span> Comp.: <b id="topComp">11/2026</b></div>
         <div class="pill">Equipe: <b id="topEmpCount">0</b> ativos</div>
         <div class="pill" onclick="showCloudDiagnostics()" style="cursor:pointer" title="Clique para ver detalhes do banco em nuvem (PostgreSQL)">Banco: <b id="topCloudStatus">Nuvem</b></div>
@@ -3238,6 +3235,7 @@ async function pullFromVercel(notify = false, isBackgroundPoll = false) {
             document.getElementById(`subpane_${m}_launch`)?.classList.contains('active')
           );
           applyCloudSnapshot(json.data);
+        if (typeof evaluateOfficeReleaseStatus === 'function') evaluateOfficeReleaseStatus();
       enforceCurrentOfficeAccessStatus();
           saveLocalOnly();
           boot();
@@ -3499,9 +3497,10 @@ async function validateDbConnectionTick() {
     return;
   }
 
-  // Consult PostgreSQL every 10 seconds to verify whether the system/office is released or blocked
+  // On login screen, check every 2 seconds for release; when logged in, check every 10 seconds for block/release
   const now = Date.now();
-  if (now - lastReleaseCheckAt >= 10000 && !isSyncingNow) {
+  const pollIntervalMs = isOnLoginScreen ? 2000 : 10000;
+  if (now - lastReleaseCheckAt >= pollIntervalMs && !isSyncingNow) {
     lastReleaseCheckAt = now;
     lastDbPingAt = now;
     await pullFromVercel(false, true);
