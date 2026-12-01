@@ -793,6 +793,38 @@ body:not(.auth-locked) .app{display:grid}
   }
 }
 
+
+.login-reg-box {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg, #f8fafc);
+}
+.login-reg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+.first-access-banner {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--primary);
+  background: var(--primary-soft);
+  color: var(--text);
+  font-size: 13px;
+}
+.first-access-banner.visible {
+  display: flex;
+}
+
 </style>
 </head>
 <body class="auth-locked">
@@ -821,6 +853,36 @@ body:not(.auth-locked) .app{display:grid}
     </div>
 
     <button class="btn btn-primary login-btn" type="submit">Entrar no Escritório</button>
+
+    <button type="button" class="btn btn-ghost login-btn" style="margin-top:8px" onclick="toggleLoginOfficeRegister(true)">🏢 Cadastrar Novo Escritório</button>
+
+    <div id="loginOfficeRegisterBox" class="login-reg-box" style="display:none">
+      <div class="login-reg-head">
+        <strong>Novo Escritório Contábil</strong>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="toggleLoginOfficeRegister(false)">✕</button>
+      </div>
+      <div class="login-field">
+        <label for="regOfficeName">Nome / Razão Social do Escritório *</label>
+        <input id="regOfficeName" type="text" placeholder="Ex.: CONTABILIDADE NORTE LTDA">
+      </div>
+      <div class="login-field">
+        <label for="regOfficeCnpj">CNPJ / CRC do Escritório *</label>
+        <input id="regOfficeCnpj" type="text" placeholder="00.000.000/0001-00">
+      </div>
+      <div class="login-field">
+        <label for="regOfficeCity">Cidade / UF</label>
+        <input id="regOfficeCity" type="text" placeholder="Ex.: Londrina - PR">
+      </div>
+      <div class="login-field">
+        <label for="regOfficeUser">Usuário de Acesso *</label>
+        <input id="regOfficeUser" type="text" placeholder="Ex.: gestor.norte">
+      </div>
+      <div class="login-field">
+        <label for="regOfficePass">Senha de Acesso *</label>
+        <input id="regOfficePass" type="password" placeholder="Defina uma senha">
+      </div>
+      <button type="button" class="btn btn-primary login-btn" onclick="handleRegisterOfficeFromLogin()">✅ Cadastrar Escritório e Entrar</button>
+    </div>
 
     <div class="login-foot">Acesso isolado por Escritório • Apenas empresas vinculadas</div>
   </form>
@@ -2294,6 +2356,13 @@ body:not(.auth-locked) .app{display:grid}
           </div>
         </div>
 
+        <div class="first-access-banner" id="firstAccessCompanyBanner">
+          <div>
+            <b>🚀 Primeiro acesso do escritório!</b> Cadastre a primeira empresa vinculada para liberar colaboradores, folha, férias, 13º e rescisão.
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" onclick="openCompanyForm()">➕ Criar Primeira Empresa</button>
+        </div>
+
         <div class="card" id="companyListBox">
           <div class="toolbar">
             <input type="text" id="compSearch" class="search-input" placeholder="🔍 Pesquisar empresa por razão social ou CNPJ..." oninput="renderCompanyList()">
@@ -2784,13 +2853,27 @@ function syncTenantContext() {
   if (!allowedComps.some(c => c.id === activeCompanyId)) {
     activeCompanyId = allowedComps[0]?.id || '';
     if (activeCompanyId) localStorage.setItem('erp_dp_active_company', activeCompanyId);
+    else localStorage.removeItem('erp_dp_active_company');
   }
-  company = allowedComps.find(c => c.id === activeCompanyId) || allowedComps[0] || {
-    ...structuredClone(initCompany),
+  company = allowedComps.find(c => c.id === activeCompanyId) || {
     id: '',
     officeId: getCurrentOfficeId(),
+    tpInsc: '1',
     name: 'Nenhuma empresa vinculada a este escritório',
-    cnpj: '—'
+    cnpj: '—',
+    classTrib: '03',
+    cnae: '',
+    fpas: '515',
+    terceiros: '0079',
+    rat: 2.0,
+    fap: 1.0,
+    indDeson: '0',
+    indEscr: '1',
+    enteFed: '',
+    addr: '',
+    city: office ? (office.city || '') : '',
+    state: 'PR',
+    zip: ''
   };
 
   renderCompanySwitcher(allowedComps);
@@ -5418,6 +5501,9 @@ function handleLogin(ev) {
     syncTenantContext();
     hideLoginScreen();
     boot();
+    if (getOfficeCompanies().length === 0) {
+      promptFirstCompanyIfNeeded(true);
+    }
     pullFromVercel(false, false);
   } else {
     if (err) {
@@ -5513,6 +5599,7 @@ function boot() {
   ['payroll', 'vacation', 'thirteenth', 'termination'].forEach(m => switchModuleSubtab(m, 'manager'));
   refreshCompetenceUI();
   renderAllModuleManagers();
+  promptFirstCompanyIfNeeded(false);
   ensureSingleActivePanel();
 }
 
@@ -6100,6 +6187,84 @@ function getFriendlyLaunchIcon(mod) {
     termination: '🚪'
   };
   return icons[mod] || '📄';
+}
+
+
+function toggleLoginOfficeRegister(show) {
+  const box = document.getElementById('loginOfficeRegisterBox');
+  const err = document.getElementById('loginError');
+  if (err) err.classList.remove('show');
+  if (box) box.style.display = show ? 'block' : 'none';
+  if (show) {
+    setTimeout(() => document.getElementById('regOfficeName')?.focus(), 40);
+  }
+}
+
+function handleRegisterOfficeFromLogin() {
+  const name = (document.getElementById('regOfficeName')?.value || '').trim().toUpperCase();
+  const cnpj = (document.getElementById('regOfficeCnpj')?.value || '').trim();
+  const city = (document.getElementById('regOfficeCity')?.value || '').trim();
+  const user = (document.getElementById('regOfficeUser')?.value || '').trim().toLowerCase();
+  const pass = (document.getElementById('regOfficePass')?.value || '').trim();
+
+  if (!name || !cnpj || !user || !pass) {
+    alert('Preencha Nome do Escritório, CNPJ, Usuário de Acesso e Senha.');
+    return;
+  }
+  if (accessUsers.some(u => String(u.user || '').toLowerCase() === user)) {
+    alert('Este usuário de acesso já está em uso. Escolha outro nome de usuário.');
+    return;
+  }
+
+  const officeId = 'esc_' + Date.now();
+  offices.push({
+    id: officeId,
+    name,
+    cnpj,
+    city,
+    resp: user
+  });
+  accessUsers.push({
+    id: 'usr_' + Date.now(),
+    officeId,
+    fullName: name,
+    role: 'Administrador Escritório',
+    user,
+    pass
+  });
+
+  currentSession = {
+    user,
+    fullName: name,
+    role: 'Administrador Escritório',
+    officeId,
+    loginAt: Date.now()
+  };
+  setStoredSession(currentSession);
+  activeCompanyId = '';
+  localStorage.removeItem('erp_dp_active_company');
+
+  toggleLoginOfficeRegister(false);
+  syncTenantContext();
+  hideLoginScreen();
+  boot();
+  promptFirstCompanyIfNeeded(true);
+  saveAll();
+}
+
+function promptFirstCompanyIfNeeded(forceOpenForm = false) {
+  const banner = document.getElementById('firstAccessCompanyBanner');
+  const hasComps = getOfficeCompanies().length > 0;
+  if (banner) {
+    banner.classList.toggle('visible', !hasComps);
+  }
+  if (!hasComps && forceOpenForm) {
+    const compNavBtn = document.querySelector('aside button[data-panel="company"]');
+    if (compNavBtn) compNavBtn.click();
+    if (typeof openCompanyForm === 'function') {
+      setTimeout(() => openCompanyForm(), 60);
+    }
+  }
 }
 
 </script>
