@@ -2520,11 +2520,15 @@ let autoSyncIntervalId = null;
 let isSyncingNow = false;
 let hasPendingLocalSave = false;
 let lastCloudError = '';
+let consecutiveCloudErrors = 0;
+let isCloudConnectedOnce = false;
+let lastSyncedSnapshotJson = '';
 
 function scheduleCloudRetry() {
   if (!CLOUD_STRICT_MODE) return;
   if (window.location.protocol === 'file:') return;
   if (cloudRetryTimer) clearTimeout(cloudRetryTimer);
+  const delayMs = Math.min(10000, 1500 + consecutiveCloudErrors * 1000);
   cloudRetryTimer = setTimeout(async () => {
     if (isSyncingNow) {
       scheduleCloudRetry();
@@ -2535,7 +2539,7 @@ function scheduleCloudRetry() {
     } else {
       await pullFromVercel(false, true);
     }
-  }, 2500);
+  }, delayMs);
 }
 
 const initOffices = [
@@ -2909,13 +2913,19 @@ async function pullFromVercel(notify = false, isBackgroundPoll = false) {
   }
 
   isSyncingNow = true;
-  if (!isBackgroundPoll) setCloudStatus('Sincronizando...');
+  if (!isBackgroundPoll && !isCloudConnectedOnce) {
+    setCloudStatus('Sincronizando...');
+  }
   try {
     const sep = ep.url.includes('?') ? '&' : '?';
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 12000);
     const res = await fetch(`${ep.url}${sep}workspace=${encodeURIComponent(WORKSPACE_ID)}&_t=${Date.now()}`, {
       cache: 'no-store',
+      signal: controller.signal,
       headers: { 'x-workspace-id': WORKSPACE_ID }
     });
+    clearTimeout(timeoutId);
     const text = await res.text();
     let json = null;
     try { json = JSON.parse(text); } catch {}
@@ -2924,9 +2934,11 @@ async function pullFromVercel(notify = false, isBackgroundPoll = false) {
     }
     if (json && json.ok && json.data && typeof json.data === 'object') {
       lastCloudError = '';
-      const currentRaw = JSON.stringify(getCloudSnapshot());
+      consecutiveCloudErrors = 0;
+      isCloudConnectedOnce = true;
       const incomingRaw = JSON.stringify(json.data);
-      if (currentRaw !== incomingRaw) {
+      const currentRaw = JSON.stringify(getCloudSnapshot());
+      if (incomingRaw !== lastSyncedSnapshotJson && incomingRaw !== currentRaw) {
         const activeTag = document.activeElement ? document.activeElement.tagName : '';
         const isEditingInput = activeTag === 'INPUT' || activeTag === 'SELECT' || activeTag === 'TEXTAREA';
         const isFormOpen =
@@ -2943,6 +2955,7 @@ async function pullFromVercel(notify = false, isBackgroundPoll = false) {
           activeLaunchSubtabs.forEach(m => switchModuleSubtab(m, 'launch'));
         }
       }
+      lastSyncedSnapshotJson = JSON.stringify(getCloudSnapshot());
       if (cloudRetryTimer) {
         clearTimeout(cloudRetryTimer);
         cloudRetryTimer = null;
@@ -2955,8 +2968,13 @@ async function pullFromVercel(notify = false, isBackgroundPoll = false) {
       return;
     }
   } catch (err) {
-    lastCloudError = err && err.message ? err.message : String(err);
-    setCloudStatus('Reconectando...', 'warn');
+    lastCloudError = err && err.name === 'AbortError'
+      ? 'Tempo limite excedido ao falar com /api/state (PostgreSQL)'
+      : (err && err.message ? err.message : String(err));
+    consecutiveCloudErrors += 1;
+    if (!isCloudConnectedOnce || consecutiveCloudErrors >= 2) {
+      setCloudStatus('Reconectando...', 'warn');
+    }
     scheduleCloudRetry();
     if (notify) alert(`Falha ao conectar no PostgreSQL:\n${lastCloudError}`);
   } finally {
@@ -2968,22 +2986,29 @@ async function pushToVercel(notify = false) {
   const ep = resolveCloudEndpoint();
   if (!ep.url) {
     lastCloudError = ep.reason;
-    setCloudStatus('Salvo local', 'warn');
+    setCloudStatus('Sem servidor API', 'warn');
     return;
   }
 
-  setCloudStatus('Salvando...');
+  if (!isCloudConnectedOnce) {
+    setCloudStatus('Salvando...');
+  }
   try {
     const sep = ep.url.includes('?') ? '&' : '?';
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 12000);
+    const snap = getCloudSnapshot();
     const res = await fetch(`${ep.url}${sep}workspace=${encodeURIComponent(WORKSPACE_ID)}`, {
       method: 'POST',
       cache: 'no-store',
+      signal: controller.signal,
       headers: {
         'Content-Type': 'application/json',
         'x-workspace-id': WORKSPACE_ID
       },
-      body: JSON.stringify({ data: getCloudSnapshot() })
+      body: JSON.stringify({ data: snap })
     });
+    clearTimeout(timeoutId);
     const text = await res.text();
     let json = null;
     try { json = JSON.parse(text); } catch {}
@@ -2994,6 +3019,9 @@ async function pushToVercel(notify = false) {
       throw new Error(json.error || 'Erro ao salvar no PostgreSQL');
     }
     lastCloudError = '';
+    consecutiveCloudErrors = 0;
+    isCloudConnectedOnce = true;
+    lastSyncedSnapshotJson = JSON.stringify(snap);
     if (cloudRetryTimer) {
       clearTimeout(cloudRetryTimer);
       cloudRetryTimer = null;
@@ -3001,8 +3029,13 @@ async function pushToVercel(notify = false) {
     setCloudStatus('Nuvem (Postgres)', 'ok');
     if (notify) alert('Dados salvos no banco em nuvem (PostgreSQL)!');
   } catch (err) {
-    lastCloudError = err && err.message ? err.message : String(err);
-    setCloudStatus('Reconectando...', 'warn');
+    lastCloudError = err && err.name === 'AbortError'
+      ? 'Tempo limite excedido ao salvar em /api/state (PostgreSQL)'
+      : (err && err.message ? err.message : String(err));
+    consecutiveCloudErrors += 1;
+    if (!isCloudConnectedOnce || consecutiveCloudErrors >= 2) {
+      setCloudStatus('Reconectando...', 'warn');
+    }
     scheduleCloudRetry();
   }
 }
@@ -3035,7 +3068,7 @@ function startAutoSyncLoop() {
     const screen = document.getElementById('loginScreen');
     if (screen && !screen.classList.contains('hidden')) return;
     pullFromVercel(false, true);
-  }, 10000);
+  }, 25000);
 }
 
 // CADASTRO DE ESCRITÓRIOS & USUÁRIOS DE ACESSO VINCULADOS
