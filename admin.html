@@ -105,17 +105,17 @@ tr:last-child td{border-bottom:none}
   <div id="adminGate" class="wrap">
     <form class="gate-card" onsubmit="unlockAdminPanel(event)">
       <h2>Acesso Administrativo</h2>
-      <p>Informe o usuário e a chave de acesso para gerenciar todos os escritórios, empresas e usuários no PostgreSQL.</p>
-      <div id="adminGateErr" class="err">Usuário ou chave de acesso inválidos.</div>
+      <p>Autenticação restrita para gestão do banco PostgreSQL.</p>
+      <div id="adminGateErr" class="err">Credenciais inválidas.</div>
       <div class="field">
         <label for="adminUserInput">Usuário</label>
-        <input id="adminUserInput" type="text" autocomplete="username" placeholder="pulsedp#master" required>
+        <input id="adminUserInput" type="text" autocomplete="username" required>
       </div>
       <div class="field">
         <label for="adminPassInput">Chave de Acesso</label>
-        <input id="adminPassInput" type="password" autocomplete="current-password" placeholder="••••••••••••" required>
+        <input id="adminPassInput" type="password" autocomplete="current-password" required>
       </div>
-      <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center">Entrar no Painel Master</button>
+      <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center">Entrar</button>
     </form>
   </div>
 
@@ -213,19 +213,62 @@ function showAdminDashboard() {
   document.getElementById('btnLockAdmin').style.display = 'inline-flex';
 }
 
+let loadedWorkspaceRows = [];
+
+function mergeWorkspaceSnapshots(rows) {
+  const byOfficeId = new Map();
+  const byCompanyId = new Map();
+  const byUserKey = new Map();
+
+  for (const row of rows) {
+    const d = row && row.data && typeof row.data === 'object' ? row.data : null;
+    if (!d) continue;
+    for (const o of (Array.isArray(d.offices) ? d.offices : [])) {
+      if (!o || !o.id) continue;
+      byOfficeId.set(o.id, Object.assign({}, byOfficeId.get(o.id) || {}, o));
+    }
+    for (const c of (Array.isArray(d.companies) ? d.companies : [])) {
+      if (!c || !c.id) continue;
+      byCompanyId.set(c.id, Object.assign({}, byCompanyId.get(c.id) || {}, c));
+    }
+    for (const u of (Array.isArray(d.accessUsers) ? d.accessUsers : [])) {
+      if (!u) continue;
+      const key = String(u.id || u.email || u.user || '').toLowerCase();
+      if (!key) continue;
+      byUserKey.set(key, Object.assign({}, byUserKey.get(key) || {}, u));
+    }
+  }
+
+  return {
+    offices: Array.from(byOfficeId.values()),
+    companies: Array.from(byCompanyId.values()),
+    accessUsers: Array.from(byUserKey.values())
+  };
+}
+
 async function refreshFromCloud(showToast = false) {
   try {
-    const res = await fetch(`/api/state?workspace=${encodeURIComponent(WORKSPACE_ID)}&_t=${Date.now()}`, {
+    const res = await fetch(`/api/state?workspace=${encodeURIComponent(WORKSPACE_ID)}&all=1&_t=${Date.now()}`, {
       cache: 'no-store',
-      headers: { 'x-workspace-id': WORKSPACE_ID }
+      headers: {
+        'x-workspace-id': WORKSPACE_ID,
+        'x-admin-all': '1'
+      }
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const json = await res.json();
-    if (json && json.ok && json.data && typeof json.data === 'object') {
-      cloudData = Object.assign({}, cloudData, json.data);
-      cloudData.offices = Array.isArray(cloudData.offices) ? cloudData.offices : [];
-      cloudData.accessUsers = Array.isArray(cloudData.accessUsers) ? cloudData.accessUsers : [];
-      cloudData.companies = Array.isArray(cloudData.companies) ? cloudData.companies : [];
+    if (json && json.ok) {
+      const rows = Array.isArray(json.workspaces) && json.workspaces.length
+        ? json.workspaces
+        : (json.data ? [{ workspace: WORKSPACE_ID, data: json.data }] : []);
+      loadedWorkspaceRows = rows;
+      const merged = mergeWorkspaceSnapshots(rows);
+      const baseSnap = (json.data && typeof json.data === 'object') ? json.data : {};
+      cloudData = Object.assign({}, cloudData, baseSnap, {
+        offices: merged.offices,
+        companies: merged.companies,
+        accessUsers: merged.accessUsers
+      });
       setDbPill('Banco: Nuvem (Postgres)', 'ok');
       renderAdminDashboard();
       if (showToast) alert('Dados atualizados do PostgreSQL.');
@@ -235,30 +278,60 @@ async function refreshFromCloud(showToast = false) {
   }
 }
 
-async function persistCloudData() {
+async function persistOfficeStatusAcrossWorkspaces(officeId, nextStatus) {
   setDbPill('Banco: Salvando...', 'warn');
-  const res = await fetch(`/api/state?workspace=${encodeURIComponent(WORKSPACE_ID)}`, {
-    method: 'POST',
-    cache: 'no-store',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-workspace-id': WORKSPACE_ID
-    },
-    body: JSON.stringify({ data: cloudData })
-  });
-  if (!res.ok) throw new Error('HTTP ' + res.status);
-  const json = await res.json();
-  if (json && json.ok === false) throw new Error(json.error || 'Erro ao salvar');
+  const targets = loadedWorkspaceRows.length
+    ? loadedWorkspaceRows
+    : [{ workspace: WORKSPACE_ID, data: cloudData }];
+
+  let updatedAny = false;
+  for (const row of targets) {
+    const snap = row && row.data && typeof row.data === 'object' ? structuredClone(row.data) : null;
+    if (!snap || !Array.isArray(snap.offices)) continue;
+    const idx = snap.offices.findIndex(o => o.id === officeId);
+    if (idx !== -1) {
+      snap.offices[idx].status = nextStatus;
+      updatedAny = true;
+      const res = await fetch(`/api/state?workspace=${encodeURIComponent(row.workspace || WORKSPACE_ID)}`, {
+        method: 'POST',
+        cache: 'no-store',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-workspace-id': row.workspace || WORKSPACE_ID
+        },
+        body: JSON.stringify({ data: snap })
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const json = await res.json();
+      if (json && json.ok === false) throw new Error(json.error || 'Erro ao salvar');
+    }
+  }
+
+  if (!updatedAny) {
+    const fallbackSnap = Object.assign({}, cloudData);
+    const res = await fetch(`/api/state?workspace=${encodeURIComponent(WORKSPACE_ID)}`, {
+      method: 'POST',
+      cache: 'no-store',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-workspace-id': WORKSPACE_ID
+      },
+      body: JSON.stringify({ data: fallbackSnap })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+  }
   setDbPill('Banco: Nuvem (Postgres)', 'ok');
 }
 
 async function toggleOfficeAccess(officeId) {
   const off = cloudData.offices.find(o => o.id === officeId);
   if (!off) return;
-  off.status = off.status === 'LIMITADO' ? 'ATIVO' : 'LIMITADO';
+  const nextStatus = off.status === 'LIMITADO' ? 'ATIVO' : 'LIMITADO';
+  off.status = nextStatus;
   renderAdminDashboard();
   try {
-    await persistCloudData();
+    await persistOfficeStatusAcrossWorkspaces(officeId, nextStatus);
+    await refreshFromCloud(false);
   } catch (err) {
     alert('Falha ao atualizar acesso no PostgreSQL: ' + (err.message || err));
     await refreshFromCloud(false);

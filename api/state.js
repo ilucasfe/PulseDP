@@ -10,7 +10,6 @@ const rawConnectionString =
   process.env.POSTGRES_PRISMA_URL ||
   process.env.POSTGRES_URL_POSTGRES_PRISMA_URL;
 
-// Remove parâmetros específicos do pgbouncer/supa da query string para o node-postgres (pg) funcionar sem erro
 function sanitizeConnectionString(connStr) {
   if (!connStr) return '';
   try {
@@ -71,6 +70,7 @@ export default async function handler(req, res) {
   }
 
   const workspace = String(req.query.workspace || req.headers['x-workspace-id'] || 'default').trim();
+  const includeAll = req.query.all === '1' || req.headers['x-admin-all'] === '1';
 
   try {
     const db = getPool();
@@ -82,10 +82,22 @@ export default async function handler(req, res) {
         [workspace]
       );
       const row = result.rows[0];
+      let workspaces = undefined;
+      if (includeAll) {
+        const allRes = await db.query(
+          'SELECT workspace, data, updated_at FROM pulsedp_workspaces ORDER BY updated_at DESC'
+        );
+        workspaces = allRes.rows.map(r => ({
+          workspace: r.workspace,
+          data: r.data,
+          updated_at: r.updated_at
+        }));
+      }
       return res.status(200).json({
         ok: true,
         workspace,
-        data: row ? row.data : null
+        data: row ? row.data : null,
+        workspaces
       });
     }
 
