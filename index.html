@@ -5871,6 +5871,16 @@ function handleLogin(ev) {
     String(u.pass || '') === passVal &&
     offices.some(o => o.id === u.officeId)
   );
+  if (matched) {
+    const targetOffice = offices.find(o => o.id === matched.officeId);
+    if (targetOffice && targetOffice.status === 'LIMITADO') {
+      if (err) {
+        err.textContent = 'O acesso deste escritório está limitado no momento. Fale com o administrador do sistema.';
+        err.classList.add('show');
+      }
+      return;
+    }
+  }
 
   if (matched) {
     if (matched.emailVerified === false) {
@@ -6026,6 +6036,19 @@ async function restoreSessionAndCloudOnF5() {
       syncTenantContext();
       hideLoginScreen();
       boot();
+    }
+    const curOff = offices.find(o => o.id === storedSess.officeId);
+    if (curOff && curOff.status === 'LIMITADO') {
+      currentSession = null;
+      setStoredSession(null);
+      switchAuthScreen('login');
+      showLoginScreen('');
+      const err = document.getElementById('loginError');
+      if (err) {
+        err.textContent = 'O acesso deste escritório está limitado no momento.';
+        err.classList.add('show');
+      }
+      return;
     }
     if (!isCloudConnectedOnce) {
       scheduleCloudRetry();

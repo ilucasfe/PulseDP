@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PulseDP Admin — Gestão Global de Escritórios, Empresas e Usuários</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b1120;--surface:#111827;--surface-2:#1e293b;--border:#334155;
+  --text:#f8fafc;--text-muted:#94a3b8;
+  --primary:#4f46e5;--primary-hover:#4338ca;
+  --ok:#10b981;--ok-bg:rgba(16,185,129,.14);--ok-text:#6ee7b7;
+  --warn:#f59e0b;--warn-bg:rgba(245,158,11,.15);--warn-text:#fcd34d;
+  --danger:#ef4444;--danger-bg:rgba(239,68,68,.15);--danger-text:#fca5a5;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;font-family:'Inter',system-ui,-apple-system,sans-serif;
+  background:var(--bg);color:var(--text);min-height:100vh;
+}
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  padding:14px 24px;background:rgba(17,24,39,.92);border-bottom:1px solid var(--border);
+  position:sticky;top:0;z-index:10;backdrop-filter:blur(8px);
+}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{
+  width:34px;height:34px;border-radius:9px;background:var(--primary);
+  display:grid;place-items:center;font-weight:700;font-size:16px;color:#fff;
+}
+.pill{
+  padding:6px 12px;border-radius:999px;font-size:12px;font-weight:600;
+  border:1px solid var(--border);background:var(--surface-2);color:var(--text-muted);
+}
+.pill.ok{border-color:rgba(16,185,129,.4);background:var(--ok-bg);color:var(--ok-text)}
+.pill.warn{border-color:rgba(245,158,11,.4);background:var(--warn-bg);color:var(--warn-text)}
+.btn{
+  border:1px solid var(--border);background:var(--surface-2);color:var(--text);
+  padding:8px 14px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;
+  text-decoration:none;display:inline-flex;align-items:center;gap:6px;
+}
+.btn:hover{filter:brightness(1.08)}
+.btn-primary{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn-ok{background:var(--ok-bg);border-color:rgba(16,185,129,.45);color:var(--ok-text)}
+.btn-warn{background:var(--warn-bg);border-color:rgba(245,158,11,.45);color:var(--warn-text)}
+.btn-sm{padding:6px 10px;font-size:12px}
+.wrap{max-width:1280px;margin:0 auto;padding:24px}
+.gate-card{
+  max-width:410px;margin:72px auto;background:var(--surface);border:1px solid var(--border);
+  border-radius:14px;padding:28px;box-shadow:0 20px 40px rgba(0,0,0,.35);
+}
+.gate-card h2{margin:0 0 6px 0;font-size:20px}
+.gate-card p{margin:0 0 18px 0;color:var(--text-muted);font-size:13px}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:12px;color:var(--text-muted);margin-bottom:6px;font-weight:600}
+.field input{
+  width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--border);
+  background:var(--surface-2);color:var(--text);font-size:14px;
+}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:20px}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px}
+.stat span{font-size:12px;color:var(--text-muted);display:block}
+.stat strong{font-size:24px;margin-top:4px;display:block}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.search{
+  min-width:260px;flex:1;max-width:420px;padding:9px 12px;border-radius:8px;
+  border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:13px;
+}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:20px}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:12px 14px;text-align:left;border-bottom:1px solid var(--border);vertical-align:top}
+th{background:var(--surface-2);color:var(--text-muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.04em}
+tr:last-child td{border-bottom:none}
+.badge{
+  display:inline-block;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;
+}
+.badge.ok{background:var(--ok-bg);color:var(--ok-text)}
+.badge.warn{background:var(--warn-bg);color:var(--warn-text)}
+.badge.info{background:rgba(79,70,229,.18);color:#a5b4fc}
+.sublist{margin:6px 0 0 0;padding-left:16px;color:var(--text-muted);font-size:12px}
+.sublist li{margin-bottom:3px}
+.err{color:var(--danger-text);background:var(--danger-bg);border:1px solid rgba(239,68,68,.35);padding:8px 12px;border-radius:8px;font-size:12.5px;margin-bottom:12px;display:none}
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">P</div>
+      <div>
+        <strong>PulseDP • Painel Master (/admin)</strong>
+        <div style="font-size:11.5px;color:var(--text-muted)">Gestão de Escritórios, Empresas, Usuários e Controle de Acesso</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <span id="dbStatusPill" class="pill">Banco: Verificando...</span>
+      <button type="button" class="btn btn-sm" onclick="refreshFromCloud(true)">↻ Sincronizar</button>
+      <a class="btn btn-sm" href="/">← Ir para o App</a>
+      <button type="button" id="btnLockAdmin" class="btn btn-sm" style="display:none" onclick="lockAdminPanel()">🔒 Sair do Admin</button>
+    </div>
+  </header>
+
+  <div id="adminGate" class="wrap">
+    <form class="gate-card" onsubmit="unlockAdminPanel(event)">
+      <h2>Acesso Administrativo</h2>
+      <p>Informe o usuário e a chave de acesso para gerenciar todos os escritórios, empresas e usuários no PostgreSQL.</p>
+      <div id="adminGateErr" class="err">Usuário ou chave de acesso inválidos.</div>
+      <div class="field">
+        <label for="adminUserInput">Usuário</label>
+        <input id="adminUserInput" type="text" autocomplete="username" placeholder="pulsedp#master" required>
+      </div>
+      <div class="field">
+        <label for="adminPassInput">Chave de Acesso</label>
+        <input id="adminPassInput" type="password" autocomplete="current-password" placeholder="••••••••••••" required>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center">Entrar no Painel Master</button>
+    </form>
+  </div>
+
+  <main id="adminContent" class="wrap" style="display:none">
+    <div class="stats">
+      <div class="stat"><span>Total de Escritórios</span><strong id="stOffices">0</strong></div>
+      <div class="stat"><span>Escritórios Liberados</span><strong id="stActiveOffices">0</strong></div>
+      <div class="stat"><span>Escritórios Limitados</span><strong id="stLimitedOffices">0</strong></div>
+      <div class="stat"><span>Empresas / Usuários</span><strong id="stCompsUsers">0 / 0</strong></div>
+    </div>
+
+    <div class="toolbar">
+      <input id="adminSearch" class="search" type="search" placeholder="Filtrar por escritório, CNPJ, empresa ou e-mail de usuário..." oninput="renderAdminDashboard()">
+      <span id="adminSaveHint" style="font-size:12.5px;color:var(--text-muted)">Sincronização automática ativa a cada 1s</span>
+    </div>
+
+    <div class="card">
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Escritório</th>
+              <th>Acesso</th>
+              <th>Empresas Vinculadas</th>
+              <th>Usuários do Escritório</th>
+              <th style="width:170px">Controlar Acesso</th>
+            </tr>
+          </thead>
+          <tbody id="adminOfficesBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+<script>
+const WORKSPACE_ID = 'default';
+const ADMIN_KEY_STORAGE = 'pulsedp_master_admin_unlocked_v1';
+const MASTER_ADMIN_USER = 'pulsedp#master';
+const MASTER_ADMIN_KEY = 'libera#pulse!123';
+
+let cloudData = {
+  offices: [],
+  accessUsers: [],
+  companies: [],
+  employees: [],
+  rubrics: [],
+  tables: {},
+  savedReceipts: [],
+  leaves: [],
+  compControl: {}
+};
+
+function setDbPill(text, mode = 'muted') {
+  const el = document.getElementById('dbStatusPill');
+  if (!el) return;
+  el.textContent = text;
+  el.className = 'pill' + (mode === 'ok' ? ' ok' : (mode === 'warn' ? ' warn' : ''));
+}
+
+function esc(v) {
+  return String(v ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function unlockAdminPanel(ev) {
+  if (ev) ev.preventDefault();
+  const uVal = (document.getElementById('adminUserInput')?.value || '').trim();
+  const pVal = (document.getElementById('adminPassInput')?.value || '').trim();
+  const err = document.getElementById('adminGateErr');
+  if (uVal === MASTER_ADMIN_USER && pVal === MASTER_ADMIN_KEY) {
+    sessionStorage.setItem(ADMIN_KEY_STORAGE, '1');
+    if (err) err.style.display = 'none';
+    showAdminDashboard();
+    refreshFromCloud(false);
+  } else if (err) {
+    err.style.display = 'block';
+  }
+}
+
+function lockAdminPanel() {
+  sessionStorage.removeItem(ADMIN_KEY_STORAGE);
+  document.getElementById('adminContent').style.display = 'none';
+  document.getElementById('btnLockAdmin').style.display = 'none';
+  document.getElementById('adminGate').style.display = 'block';
+  const inp = document.getElementById('adminPassInput');
+  if (inp) { inp.value = ''; inp.focus(); }
+}
+
+function showAdminDashboard() {
+  document.getElementById('adminGate').style.display = 'none';
+  document.getElementById('adminContent').style.display = 'block';
+  document.getElementById('btnLockAdmin').style.display = 'inline-flex';
+}
+
+async function refreshFromCloud(showToast = false) {
+  try {
+    const res = await fetch(`/api/state?workspace=${encodeURIComponent(WORKSPACE_ID)}&_t=${Date.now()}`, {
+      cache: 'no-store',
+      headers: { 'x-workspace-id': WORKSPACE_ID }
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const json = await res.json();
+    if (json && json.ok && json.data && typeof json.data === 'object') {
+      cloudData = Object.assign({}, cloudData, json.data);
+      cloudData.offices = Array.isArray(cloudData.offices) ? cloudData.offices : [];
+      cloudData.accessUsers = Array.isArray(cloudData.accessUsers) ? cloudData.accessUsers : [];
+      cloudData.companies = Array.isArray(cloudData.companies) ? cloudData.companies : [];
+      setDbPill('Banco: Nuvem (Postgres)', 'ok');
+      renderAdminDashboard();
+      if (showToast) alert('Dados atualizados do PostgreSQL.');
+    }
+  } catch {
+    setDbPill('Banco: Reconectando...', 'warn');
+  }
+}
+
+async function persistCloudData() {
+  setDbPill('Banco: Salvando...', 'warn');
+  const res = await fetch(`/api/state?workspace=${encodeURIComponent(WORKSPACE_ID)}`, {
+    method: 'POST',
+    cache: 'no-store',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-workspace-id': WORKSPACE_ID
+    },
+    body: JSON.stringify({ data: cloudData })
+  });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const json = await res.json();
+  if (json && json.ok === false) throw new Error(json.error || 'Erro ao salvar');
+  setDbPill('Banco: Nuvem (Postgres)', 'ok');
+}
+
+async function toggleOfficeAccess(officeId) {
+  const off = cloudData.offices.find(o => o.id === officeId);
+  if (!off) return;
+  off.status = off.status === 'LIMITADO' ? 'ATIVO' : 'LIMITADO';
+  renderAdminDashboard();
+  try {
+    await persistCloudData();
+  } catch (err) {
+    alert('Falha ao atualizar acesso no PostgreSQL: ' + (err.message || err));
+    await refreshFromCloud(false);
+  }
+}
+
+function renderAdminDashboard() {
+  const q = (document.getElementById('adminSearch')?.value || '').trim().toLowerCase();
+  const offices = cloudData.offices || [];
+  const companies = cloudData.companies || [];
+  const users = cloudData.accessUsers || [];
+
+  const limitedCount = offices.filter(o => o.status === 'LIMITADO').length;
+  const activeCount = offices.length - limitedCount;
+
+  document.getElementById('stOffices').textContent = String(offices.length);
+  document.getElementById('stActiveOffices').textContent = String(activeCount);
+  document.getElementById('stLimitedOffices').textContent = String(limitedCount);
+  document.getElementById('stCompsUsers').textContent = `${companies.length} / ${users.length}`;
+
+  const filtered = offices.filter(o => {
+    const oComps = companies.filter(c => c.officeId === o.id);
+    const oUsers = users.filter(u => u.officeId === o.id);
+    const hay = [
+      o.name, o.cnpj, o.city, o.resp,
+      ...oComps.map(c => `${c.name} ${c.cnpj}`),
+      ...oUsers.map(u => `${u.email || u.user || ''} ${u.fullName || ''}`)
+    ].join(' ').toLowerCase();
+    return !q || hay.includes(q);
+  });
+
+  const tb = document.getElementById('adminOfficesBody');
+  if (!filtered.length) {
+    tb.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:24px">Nenhum escritório encontrado.</td></tr>';
+    return;
+  }
+
+  tb.innerHTML = filtered.map(o => {
+    const isLimited = o.status === 'LIMITADO';
+    const oComps = companies.filter(c => c.officeId === o.id);
+    const oUsers = users.filter(u => u.officeId === o.id);
+
+    const compsHtml = oComps.length
+      ? `<span class="badge info">${oComps.length} empresa(s)</span><ul class="sublist">${oComps.map(c => `<li><b>${esc(c.name)}</b> (${esc(c.cnpj || '—')})</li>`).join('')}</ul>`
+      : '<span style="color:var(--text-muted)">Nenhuma empresa vinculada</span>';
+
+    const usersHtml = oUsers.length
+      ? `<span class="badge info">${oUsers.length} usuário(s)</span><ul class="sublist">${oUsers.map(u => `<li><b>${esc(u.email || u.user || '—')}</b> • ${esc(u.fullName || 'Usuário')} (${esc(u.role || 'Acesso')})</li>`).join('')}</ul>`
+      : '<span style="color:var(--text-muted)">Nenhum usuário vinculado</span>';
+
+    return `
+      <tr>
+        <td>
+          <b>${esc(o.name)}</b><br>
+          <span style="color:var(--text-muted);font-size:12px">CNPJ/CRC: ${esc(o.cnpj || '—')}${o.city ? ' • ' + esc(o.city) : ''}</span>
+        </td>
+        <td>
+          <span class="badge ${isLimited ? 'warn' : 'ok'}">${isLimited ? 'LIMITADO' : 'LIBERADO'}</span>
+        </td>
+        <td>${compsHtml}</td>
+        <td>${usersHtml}</td>
+        <td>
+          <button type="button" class="btn btn-sm ${isLimited ? 'btn-ok' : 'btn-warn'}" onclick="toggleOfficeAccess('${esc(o.id)}')">
+            ${isLimited ? '🔓 Liberar Acesso' : '🔒 Limitar Acesso'}
+          </button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+setInterval(() => {
+  if (sessionStorage.getItem(ADMIN_KEY_STORAGE) === '1' && !document.hidden) {
+    refreshFromCloud(false);
+  }
+}, 1000);
+
+if (sessionStorage.getItem(ADMIN_KEY_STORAGE) === '1') {
+  showAdminDashboard();
+  refreshFromCloud(false);
+} else {
+  setDbPill('Banco: Pronto', 'ok');
+}
+</script>
+</body>
+</html>
