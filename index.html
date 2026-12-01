@@ -1046,10 +1046,16 @@ body:not(.auth-locked) .app{display:grid}
 
   <div class="main-wrap">
     <header>
-      <div class="header-left-inline">
+      <div class="header-left-inline" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
         <div class="pill header-office-pill" style="background:var(--primary-soft);border-color:var(--primary-border)">
           🏢 Escritório: <b id="topOfficeName">—</b>
         </div>
+        <div class="pill" style="background:var(--surface-2);border-color:var(--border)">
+          🏬 Empresa: <b id="topCompanyName">—</b>
+        </div>
+        <span id="topCompanyCountdownBadge" class="badge b-red" style="display:none;font-size:12px;padding:5px 10px">
+          ⏳ Bloqueio em <b id="topCompanyCountdownVal">01:00</b>
+        </span>
       </div>
       <div class="header-pills">
         <div class="pill"><span class="dot-live"></span> Comp.: <b id="topComp">11/2026</b></div>
@@ -3072,6 +3078,9 @@ function syncTenantContext() {
 
   renderCompanySwitcher(allowedComps);
 
+  const topCompEl = document.getElementById('topCompanyName');
+  if (topCompEl) topCompEl.textContent = company && company.name ? company.name : '—';
+
   const cid = company.id;
   employees = cid ? allEmployees.filter(e => e.companyId === cid) : [];
   savedReceipts = cid ? allSavedReceipts.filter(r => r.companyId === cid) : [];
@@ -3363,6 +3372,110 @@ async function refreshLoginLockNoticeIfReleased() {
   }
 }
 
+let lockCountdownSeconds = 0;
+let lockCountdownIntervalId = null;
+let lockPopupDismissed = false;
+let lastReleaseCheckAt = 0;
+
+function formatMmSs(totalSec) {
+  const s = Math.max(0, Number(totalSec) || 0);
+  const mm = String(Math.floor(s / 60)).padStart(2, '0');
+  const ss = String(s % 60).padStart(2, '0');
+  return `${mm}:${ss}`;
+}
+
+function updateLockCountdownUI() {
+  const badge = document.getElementById('topCompanyCountdownBadge');
+  const topVal = document.getElementById('topCompanyCountdownVal');
+  const modalVal = document.getElementById('modalCountdownVal');
+  const formatted = formatMmSs(lockCountdownSeconds);
+
+  if (topVal) topVal.textContent = formatted;
+  if (modalVal) modalVal.textContent = formatted;
+
+  if (badge) {
+    badge.style.display = lockCountdownSeconds > 0 ? 'inline-flex' : 'none';
+  }
+}
+
+function showLockWarningPopup() {
+  const modal = document.getElementById('lockWarningModal');
+  if (!modal || lockPopupDismissed) return;
+  updateLockCountdownUI();
+  modal.style.display = 'flex';
+}
+
+function dismissLockWarningPopup() {
+  lockPopupDismissed = true;
+  const modal = document.getElementById('lockWarningModal');
+  if (modal) modal.style.display = 'none';
+  updateLockCountdownUI();
+}
+
+function clearLockGraceCountdown() {
+  lockCountdownSeconds = 0;
+  lockPopupDismissed = false;
+  if (lockCountdownIntervalId) {
+    clearInterval(lockCountdownIntervalId);
+    lockCountdownIntervalId = null;
+  }
+  const modal = document.getElementById('lockWarningModal');
+  if (modal) modal.style.display = 'none';
+  updateLockCountdownUI();
+}
+
+function executeImmediateOfficeLogout() {
+  clearLockGraceCountdown();
+  currentSession = null;
+  setStoredSession(null);
+  switchAuthScreen('login');
+  showLoginScreen('');
+  const err = document.getElementById('loginError');
+  if (err) {
+    err.textContent = 'O acesso deste escritório foi bloqueado.';
+    err.classList.add('show');
+  }
+}
+
+function startOneMinuteLockCountdown() {
+  if (lockCountdownIntervalId) return;
+  lockCountdownSeconds = 60;
+  lockPopupDismissed = false;
+  updateLockCountdownUI();
+  showLockWarningPopup();
+
+  lockCountdownIntervalId = setInterval(() => {
+    if (lockCountdownSeconds > 1) {
+      lockCountdownSeconds -= 1;
+      updateLockCountdownUI();
+    } else {
+      lockCountdownSeconds = 0;
+      updateLockCountdownUI();
+      executeImmediateOfficeLogout();
+    }
+  }, 1000);
+}
+
+function evaluateOfficeReleaseStatus() {
+  if (!currentSession || !currentSession.officeId) {
+    clearLockGraceCountdown();
+    return;
+  }
+  const curOff = Array.isArray(offices) ? offices.find(o => o.id === currentSession.officeId) : null;
+  const isBlocked = !!(curOff && curOff.status === 'LIMITADO');
+
+  if (!isBlocked) {
+    if (lockCountdownIntervalId || lockCountdownSeconds > 0) {
+      clearLockGraceCountdown();
+    }
+    return;
+  }
+
+  if (!lockCountdownIntervalId) {
+    startOneMinuteLockCountdown();
+  }
+}
+
 async function validateDbConnectionTick() {
   if (document.hidden) return;
   const ep = resolveCloudEndpoint();
@@ -3371,39 +3484,38 @@ async function validateDbConnectionTick() {
   const screen = document.getElementById('loginScreen');
   const isOnLoginScreen = !!(screen && !screen.classList.contains('hidden'));
 
-  // If never connected yet or status is not 'Nuvem (Postgres)', try pulling/connecting right away
   const currentStatusText = document.getElementById('topCloudStatus')?.textContent || '';
   if (!isCloudConnectedOnce || currentStatusText !== 'Nuvem (Postgres)') {
     if (!isSyncingNow && !hasPendingLocalSave) {
       await pullFromVercel(false, true);
       refreshLoginLockNoticeIfReleased();
+      if (!isOnLoginScreen) evaluateOfficeReleaseStatus();
     }
     return;
   }
 
-  if (!isOnLoginScreen) {
-    enforceCurrentOfficeAccessStatus();
-  }
-
-  // Re-consult PostgreSQL every 1s both inside the app AND on the login screen
-  const now = Date.now();
   if (!isOnLoginScreen && hasPendingLocalSave && !isSyncingNow) {
     await pushToVercel(false);
     return;
   }
-  if (now - lastDbPingAt >= 1000 && !isSyncingNow) {
+
+  // Consult PostgreSQL every 10 seconds to verify whether the system/office is released or blocked
+  const now = Date.now();
+  if (now - lastReleaseCheckAt >= 10000 && !isSyncingNow) {
+    lastReleaseCheckAt = now;
     lastDbPingAt = now;
     await pullFromVercel(false, true);
-    if (!isOnLoginScreen) {
-      enforceCurrentOfficeAccessStatus();
-    } else {
+    if (isOnLoginScreen) {
       refreshLoginLockNoticeIfReleased();
+    } else {
+      evaluateOfficeReleaseStatus();
     }
   }
 }
 
 function startAutoSyncLoop() {
   if (autoSyncIntervalId) clearInterval(autoSyncIntervalId);
+  lastReleaseCheckAt = 0;
   validateDbConnectionTick();
   autoSyncIntervalId = setInterval(() => {
     validateDbConnectionTick();
@@ -6073,19 +6185,7 @@ async function restoreSessionAndCloudOnF5() {
       hideLoginScreen();
       boot();
     }
-    const curOff = offices.find(o => o.id === storedSess.officeId);
-    if (curOff && curOff.status === 'LIMITADO') {
-      currentSession = null;
-      setStoredSession(null);
-      switchAuthScreen('login');
-      showLoginScreen('');
-      const err = document.getElementById('loginError');
-      if (err) {
-        err.textContent = 'O acesso deste escritório está limitado no momento.';
-        err.classList.add('show');
-      }
-      return;
-    }
+    evaluateOfficeReleaseStatus();
     if (!isCloudConnectedOnce) {
       scheduleCloudRetry();
     }
@@ -6736,22 +6836,27 @@ function restoreEsocialCatalog() {
 }
 
 
-function enforceCurrentOfficeAccessStatus() {
-  if (!currentSession || !currentSession.officeId) return;
-  const curOff = Array.isArray(offices) ? offices.find(o => o.id === currentSession.officeId) : null;
-  if (curOff && curOff.status === 'LIMITADO') {
-    currentSession = null;
-    setStoredSession(null);
-    switchAuthScreen('login');
-    showLoginScreen('');
-    const err = document.getElementById('loginError');
-    if (err) {
-      err.textContent = 'O acesso deste escritório foi limitado no momento. Fale com o administrador do sistema.';
-      err.classList.add('show');
-    }
-  }
-}
+
 
 </script>
+
+<div id="lockWarningModal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.65);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px">
+  <div style="max-width:420px;width:100%;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:14px;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,.35)">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+      <span style="font-size:22px">⚠️</span>
+      <h3 style="margin:0;font-size:18px">Aviso de Bloqueio de Acesso</h3>
+    </div>
+    <p style="margin:0 0 14px 0;font-size:13.5px;line-height:1.5;color:var(--text-secondary)">
+      O acesso deste escritório foi bloqueado pelo administrador. O acesso será bloqueado em <b>1 minuto</b>.
+    </p>
+    <div style="padding:10px 12px;border-radius:8px;background:var(--danger-soft);color:var(--danger-text);font-size:13px;font-weight:600;margin-bottom:18px">
+      Tempo restante: <span id="modalCountdownVal">01:00</span>
+    </div>
+    <div style="display:flex;justify-content:flex-end">
+      <button type="button" class="btn btn-primary" onclick="dismissLockWarningPopup()">OK</button>
+    </div>
+  </div>
+</div>
+
 </body>
 </html>
