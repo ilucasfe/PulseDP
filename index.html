@@ -3474,7 +3474,7 @@ function evaluateOfficeReleaseStatus() {
   }
 }
 
-async function validateDbConnectionTick() {
+async async function validateDbConnectionTick() {
   if (document.hidden) return;
   const ep = resolveCloudEndpoint();
   if (!ep.url) return;
