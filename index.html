@@ -793,26 +793,109 @@ body:not(.auth-locked) .app{display:grid}
   }
 }
 
+
+.login-reg-box {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg, #f8fafc);
+}
+.login-reg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+.first-access-banner {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--primary);
+  background: var(--primary-soft);
+  color: var(--text);
+  font-size: 13px;
+}
+.first-access-banner.visible {
+  display: flex;
+}
+
+
+.login-switch-row {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.login-link-btn {
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+}
+.login-link-btn:hover {
+  color: var(--primary-hover);
+}
+.email-verify-box {
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--primary-border);
+  background: var(--primary-soft);
+  margin-bottom: 12px;
+}
+.email-verify-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary);
+  margin-bottom: 4px;
+}
+.email-verify-text {
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin: 0 0 8px 0;
+}
+.email-verify-code-pill {
+  font-size: 12px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px dashed var(--primary);
+  color: var(--text);
+}
+
 </style>
 </head>
 <body class="auth-locked">
 
 <!-- TELA DE LOGIN -->
 <div id="loginScreen">
-  <form class="login-card" onsubmit="handleLogin(event)">
+  <!-- TELA 1: LOGIN (E-MAIL E SENHA) -->
+  <form id="authLoginView" class="login-card" onsubmit="handleLogin(event)">
     <div class="login-brand">
       <div class="brand-logo">P</div>
       <div>
         <h2>PulseDP</h2>
-        <span>Acesso Vinculado ao Escritório Contábil</span>
+        <span>Entrar na Conta do Escritório</span>
       </div>
     </div>
 
-    <div id="loginError" class="login-error">Usuário, senha ou vínculo de escritório inválidos.</div>
+    <div id="loginError" class="login-error">E-mail ou senha inválidos.</div>
 
     <div class="login-field">
-      <label for="loginUser">Usuário de Acesso</label>
-      <input id="loginUser" type="text" autocomplete="username" placeholder="Digite seu login (ex.: admin)" required>
+      <label for="loginEmail">E-mail</label>
+      <input id="loginEmail" type="email" autocomplete="email" placeholder="seu.email@escritorio.com.br" required>
     </div>
 
     <div class="login-field">
@@ -820,9 +903,79 @@ body:not(.auth-locked) .app{display:grid}
       <input id="loginPass" type="password" autocomplete="current-password" placeholder="••••••••" required>
     </div>
 
-    <button class="btn btn-primary login-btn" type="submit">Entrar no Escritório</button>
+    <button class="btn btn-primary login-btn" type="submit">Entrar</button>
 
-    <div class="login-foot">Acesso isolado por Escritório • Apenas empresas vinculadas</div>
+    <div class="login-switch-row">
+      <span>Não tem conta?</span>
+      <button type="button" class="login-link-btn" onclick="switchAuthScreen('register')">Criar conta</button>
+    </div>
+
+    <div class="login-foot">Acesso por e-mail e senha • Isolado por Escritório</div>
+  </form>
+
+  <!-- TELA 2: CRIAR CONTA COM VALIDAÇÃO DE E-MAIL -->
+  <form id="authRegisterView" class="login-card" style="display:none" onsubmit="handleCreateAccountRequest(event)">
+    <div class="login-brand">
+      <div class="brand-logo">P</div>
+      <div>
+        <h2>Criar Conta</h2>
+        <span>Cadastro com Validação de E-mail</span>
+      </div>
+    </div>
+
+    <div id="registerFeedback" class="login-error" style="display:none"></div>
+
+    <div id="registerStepDetails">
+      <div class="login-field">
+        <label for="regEmail">E-mail de Acesso *</label>
+        <input id="regEmail" type="email" autocomplete="email" placeholder="contato@escritorio.com.br" required>
+      </div>
+
+      <div class="login-field">
+        <label for="regPass">Senha *</label>
+        <input id="regPass" type="password" autocomplete="new-password" placeholder="Mínimo 6 caracteres" required>
+      </div>
+
+      <div class="login-field">
+        <label for="regOfficeName">Nome do Escritório *</label>
+        <input id="regOfficeName" type="text" placeholder="Ex.: CONTABILIDADE NORTE LTDA" required>
+      </div>
+
+      <div class="login-field">
+        <label for="regOfficeCnpj">CNPJ / CRC do Escritório *</label>
+        <input id="regOfficeCnpj" type="text" placeholder="00.000.000/0001-00" required>
+      </div>
+
+      <div class="login-field">
+        <label for="regOfficeCity">Cidade / UF</label>
+        <input id="regOfficeCity" type="text" placeholder="Ex.: Londrina - PR">
+      </div>
+
+      <button class="btn btn-primary login-btn" type="submit">Enviar Código de Validação</button>
+    </div>
+
+    <div id="registerStepVerify" style="display:none">
+      <div class="email-verify-box">
+        <div class="email-verify-title">📧 Validação de E-mail</div>
+        <p class="email-verify-text" id="verifyEmailTargetText">Enviamos um código de 6 dígitos para o e-mail informado.</p>
+        <div class="email-verify-code-pill" id="verifyPreviewCodeBox" style="display:none">
+          Código de verificação: <strong id="verifyCodeHintValue">------</strong>
+        </div>
+      </div>
+
+      <div class="login-field">
+        <label for="regVerifyCode">Código de Validação (6 dígitos) *</label>
+        <input id="regVerifyCode" type="text" maxlength="6" inputmode="numeric" placeholder="000000">
+      </div>
+
+      <button type="button" class="btn btn-primary login-btn" onclick="handleConfirmEmailAndCreateAccount()">✅ Validar E-mail e Criar Conta</button>
+      <button type="button" class="btn btn-ghost login-btn" style="margin-top:8px" onclick="backToAccountDetailsStep()">← Alterar E-mail ou Dados</button>
+    </div>
+
+    <div class="login-switch-row">
+      <span>Já tem conta?</span>
+      <button type="button" class="login-link-btn" onclick="switchAuthScreen('login')">Entrar</button>
+    </div>
   </form>
 </div>
 
@@ -901,7 +1054,7 @@ body:not(.auth-locked) .app{display:grid}
       <div class="header-pills">
         <div class="pill"><span class="dot-live"></span> Comp.: <b id="topComp">11/2026</b></div>
         <div class="pill">Equipe: <b id="topEmpCount">0</b> ativos</div>
-        <div class="pill" onclick="showCloudDiagnostics()" style="cursor:pointer" title="Clique para ver detalhes da conexão PostgreSQL">Postgres: <b id="topCloudStatus">Local</b></div>
+        <div class="pill" onclick="showCloudDiagnostics()" style="cursor:pointer" title="Clique para ver detalhes do banco em nuvem (PostgreSQL)">Banco: <b id="topCloudStatus">Nuvem</b></div>
         <button class="btn btn-ghost btn-sm" type="button" id="btnThemeToggle" onclick="toggleThemeMode()" title="Alternar modo claro/escuro">🌙 Escuro</button>
         <button class="btn btn-ghost btn-sm" type="button" onclick="toggleThemePanel()" title="Personalizar cores do sistema">🎨 Cores</button>
         <button class="btn btn-ghost btn-sm" type="button" onclick="logoutSystem()" title="Sair do sistema">Sair</button>
@@ -1599,6 +1752,7 @@ body:not(.auth-locked) .app{display:grid}
             <p id="rubricSubTitle">Parametrização de eventos de proventos, descontos, bases e incidências tributárias.</p>
           </div>
           <div class="actions-bar" id="rubricTopActions">
+            <button class="btn btn-ghost" onclick="restoreEsocialCatalog()">↻ Carregar Catálogo eSocial</button>
             <button class="btn btn-ghost" onclick="exportRubricsCSV()">📊 Exportar CSV</button>
             <button class="btn btn-primary" onclick="openRubricForm()">➕ Adicionar RH - Rubrica</button>
           </div>
@@ -1618,17 +1772,27 @@ body:not(.auth-locked) .app{display:grid}
               <select id="rNatRubr">
                 <option value="1000">1000 - Salário, vencimento, soldo</option>
                 <option value="1001">1001 - Subsídio</option>
-                <option value="1003">1003 - Horas extraordinárias (mín. 50%)</option>
+                <option value="1003">1003 - Horas extraordinárias</option>
                 <option value="1004">1004 - Horas extraordinárias - Banco de horas</option>
+                <option value="1005">1005 - Direito de arena</option>
+                <option value="1006">1006 - Intervalos intra e inter jornadas não concedidos</option>
                 <option value="1007">1007 - Luvas e premiações</option>
+                <option value="1009">1009 - Salário-família - Complemento</option>
                 <option value="1010">1010 - Salário in natura - Pagos em bens ou serviços</option>
                 <option value="1011">1011 - Sobreaviso e prontidão</option>
                 <option value="1012">1012 - Descanso semanal remunerado - DSR e feriado</option>
+                <option value="1015">1015 - Adiantamento de férias</option>
                 <option value="1016">1016 - Férias</option>
                 <option value="1017">1017 - Terço constitucional de férias</option>
+                <option value="1018">1018 - Férias - Abono ou gratificação superior a 20 dias</option>
+                <option value="1019">1019 - Terço constitucional sobre abono superior a 20 dias</option>
                 <option value="1022">1022 - Férias - Abono ou gratificação até 20 dias</option>
                 <option value="1023">1023 - Férias - Abono pecuniário</option>
+                <option value="1024">1024 - Férias - Dobro na vigência do contrato</option>
+                <option value="1040">1040 - Licença-prêmio</option>
+                <option value="1041">1041 - Licença-prêmio indenizada</option>
                 <option value="1050">1050 - Remuneração de dias de afastamento</option>
+                <option value="1080">1080 - Stock Option</option>
                 <option value="1099">1099 - Outras verbas salariais</option>
                 <option value="1201">1201 - Adicional de função / cargo confiança</option>
                 <option value="1202">1202 - Adicional de insalubridade</option>
@@ -1637,11 +1801,49 @@ body:not(.auth-locked) .app{display:grid}
                 <option value="1205">1205 - Adicional noturno</option>
                 <option value="1206">1206 - Adicional por tempo de serviço</option>
                 <option value="1207">1207 - Comissões, porcentagens, produção</option>
+                <option value="1208">1208 - Gueltas ou gorjetas - Fornecedores/clientes</option>
+                <option value="1209">1209 - Gueltas ou gorjetas - Empregador</option>
+                <option value="1210">1210 - Gratificação por acordo ou convenção coletiva</option>
+                <option value="1211">1211 - Gratificações</option>
+                <option value="1401">1401 - Abono</option>
+                <option value="1402">1402 - Abono PIS/PASEP</option>
+                <option value="1403">1403 - Abono legal</option>
+                <option value="1404">1404 - Auxílio babá</option>
+                <option value="1405">1405 - Assistência médica</option>
+                <option value="1406">1406 - Auxílio-creche</option>
+                <option value="1407">1407 - Auxílio-educação</option>
+                <option value="1409">1409 - Salário-família</option>
+                <option value="1410">1410 - Auxílio - Locais de difícil acesso</option>
+                <option value="1411">1411 - Auxílio-natalidade</option>
+                <option value="1412">1412 - Abono permanência</option>
+                <option value="1601">1601 - Ajuda de custo - Aeronauta</option>
+                <option value="1602">1602 - Ajuda de custo de transferência</option>
+                <option value="1603">1603 - Ajuda de custo</option>
+                <option value="1619">1619 - Ajuda compensatória - Lei 14.020/2020</option>
+                <option value="1620">1620 - Ressarcimento - Uso de veículo próprio</option>
+                <option value="1621">1621 - Ressarcimento - Despesas de viagem</option>
+                <option value="1623">1623 - Ressarcimento de provisão</option>
+                <option value="1629">1629 - Ressarcimento de outras despesas</option>
+                <option value="1650">1650 - Diárias de viagem</option>
+                <option value="1799">1799 - Alimentação em pecúnia - Caráter indenizatório</option>
+                <option value="1800">1800 - Alimentação em pecúnia - Caráter salarial</option>
+                <option value="1802">1802 - Etapas (marítimos)</option>
+                <option value="1805">1805 - Moradia</option>
+                <option value="1806">1806 - Alimentação em ticket/cartão - PAT</option>
+                <option value="1807">1807 - Alimentação em ticket/cartão - Não PAT</option>
+                <option value="1808">1808 - Cesta básica/refeição - PAT</option>
+                <option value="1809">1809 - Cesta básica/refeição - Não PAT</option>
+                <option value="1810">1810 - Vale-transporte/auxílio-transporte - Caráter indenizatório</option>
+                <option value="1811">1811 - Auxílio-transporte/auxílio-combustível - Caráter salarial</option>
+                <option value="1899">1899 - Outros auxílios</option>
                 <option value="9201">9201 - Contribuição previdenciária do segurado (INSS)</option>
                 <option value="9203">9203 - Imposto de renda retido na fonte (IRRF)</option>
                 <option value="9219">9219 - Vale-transporte (desconto)</option>
                 <option value="9901">9901 - Faltas ou atrasos</option>
                 <option value="9903">9903 - Adiantamento salarial</option>
+                <option value="9930">9930 - Contribuição sindical / assistencial / confederativa</option>
+                <option value="9931">9931 - Pensão alimentícia</option>
+                <option value="9989">9989 - Outros descontos</option>
               </select>
             </div>
             <div><label>Criação (MM/AAAA) <span class="req">*</span></label><input id="rCreated" placeholder="11/2026" value="11/2026"></div>
@@ -2220,7 +2422,7 @@ body:not(.auth-locked) .app{display:grid}
         <div class="page-head">
           <div>
             <h1>Cadastro de Escritórios & Acessos</h1>
-            <p>Cadastre escritórios contábeis/matrizes e vincule cada usuário de acesso a um escritório específico. Cada login enxerga apenas as empresas do seu escritório.</p>
+            <p>Visualização e gestão restritas ao escritório logado e aos usuários vinculados a ele.</p>
           </div>
         </div>
 
@@ -2228,7 +2430,7 @@ body:not(.auth-locked) .app{display:grid}
           <div class="card">
             <div class="card-header">
               <h3 class="card-title" id="officeFormTitle">Cadastrar / Editar Escritório</h3>
-              <button type="button" class="btn btn-ghost btn-sm" onclick="resetOfficeForm()">+ Novo</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="editOffice(getCurrentOfficeId())">↻ Recarregar Dados</button>
             </div>
             <div class="grid two">
               <div style="grid-column:span 2"><label>Nome / Razão Social do Escritório <span class="req">*</span></label><input id="oName" placeholder="Ex.: Contabilidade Londrina & Associados"></div>
@@ -2265,7 +2467,7 @@ body:not(.auth-locked) .app{display:grid}
                   <option value="Analista DP / Folha">Analista DP / Folha</option>
                 </select>
               </div>
-              <div><label>Login de Acesso <span class="req">*</span></label><input id="uLogin" placeholder="Ex.: joao.dp"></div>
+              <div><label>E-mail de Acesso <span class="req">*</span></label><input id="uEmail" type="email" placeholder="Ex.: joao@escritorio.com.br"></div>
               <div><label>Senha <span class="req">*</span></label><input id="uPass" type="text" placeholder="Senha de acesso"></div>
             </div>
             <div style="margin-top:12px;display:flex;gap:8px">
@@ -2274,7 +2476,7 @@ body:not(.auth-locked) .app{display:grid}
 
             <div class="tablewrap" style="margin-top:14px">
               <table id="usersTable" style="min-width:auto">
-                <thead><tr><th>Login</th><th>Usuário</th><th>Escritório Vinculado</th><th>Ações</th></tr></thead>
+                <thead><tr><th>E-mail</th><th>Usuário</th><th>Escritório Vinculado</th><th>Ações</th></tr></thead>
                 <tbody></tbody>
               </table>
             </div>
@@ -2292,6 +2494,13 @@ body:not(.auth-locked) .app{display:grid}
           <div class="actions-bar" id="companyTopActions">
             <button type="button" class="btn btn-primary" onclick="openCompanyForm()">➕ Cadastrar Empresa no Escritório</button>
           </div>
+        </div>
+
+        <div class="first-access-banner" id="firstAccessCompanyBanner">
+          <div>
+            <b>🚀 Primeiro acesso do escritório!</b> Cadastre a primeira empresa vinculada para liberar colaboradores, folha, férias, 13º e rescisão.
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" onclick="openCompanyForm()">➕ Criar Primeira Empresa</button>
         </div>
 
         <div class="card" id="companyListBox">
@@ -2513,11 +2722,34 @@ const DEFAULT_CLOUD_API_URL = '/api/state';
 try { localStorage.removeItem(CLOUD_API_STORAGE_KEY); } catch {}
 let CLOUD_API_URL = DEFAULT_CLOUD_API_URL;
 const WORKSPACE_ID = '6b013134917c7ced9de2805f';
+const CLOUD_STRICT_MODE = true;
 let cloudSyncTimer = null;
+let cloudRetryTimer = null;
 let autoSyncIntervalId = null;
 let isSyncingNow = false;
 let hasPendingLocalSave = false;
 let lastCloudError = '';
+let consecutiveCloudErrors = 0;
+let isCloudConnectedOnce = false;
+let lastSyncedSnapshotJson = '';
+
+function scheduleCloudRetry() {
+  if (!CLOUD_STRICT_MODE) return;
+  if (window.location.protocol === 'file:') return;
+  if (cloudRetryTimer) clearTimeout(cloudRetryTimer);
+  const delayMs = 1000;
+  cloudRetryTimer = setTimeout(async () => {
+    if (isSyncingNow) {
+      scheduleCloudRetry();
+      return;
+    }
+    if (hasPendingLocalSave) {
+      await pushToVercel(false);
+    } else {
+      await pullFromVercel(false, true);
+    }
+  }, delayMs);
+}
 
 const initOffices = [
   {
@@ -2537,9 +2769,9 @@ const initOffices = [
 ];
 
 const initAccessUsers = [
-  { id: 'usr_admin', user: 'admin', pass: '1234', fullName: 'Administrador Matriz', role: 'Administrador Escritório', officeId: 'esc_matriz' },
-  { id: 'usr_rh', user: 'rh', pass: 'rh2026', fullName: 'Analista RH Matriz', role: 'Analista DP / Folha', officeId: 'esc_matriz' },
-  { id: 'usr_filial', user: 'parana', pass: '1234', fullName: 'Gestor Escritório Paraná', role: 'Administrador Escritório', officeId: 'esc_filial' }
+  { id: 'usr_admin', email: 'admin@pulsedp.com.br', user: 'admin@pulsedp.com.br', pass: '1234', fullName: 'Administrador Matriz', role: 'Administrador Escritório', officeId: 'esc_matriz', emailVerified: true },
+  { id: 'usr_rh', email: 'rh@pulsedp.com.br', user: 'rh@pulsedp.com.br', pass: 'rh2026', fullName: 'Analista RH Matriz', role: 'Analista DP / Folha', officeId: 'esc_matriz', emailVerified: true },
+  { id: 'usr_filial', email: 'parana@pulsedp.com.br', user: 'parana@pulsedp.com.br', pass: '1234', fullName: 'Gestor Escritório Paraná', role: 'Administrador Escritório', officeId: 'esc_filial', emailVerified: true }
 ];
 
 const initCompanies = [
@@ -2633,13 +2865,47 @@ const initLeaves = [
 
 const initRubrics = [
   { code: '00003', name: 'SALARIO - CLT', natRubr: '1000', created: '12/1989', type: 'Provento', status: 'ATIVA', mode: 'fixed', val: 0, inss: true, irrf: true, fgts: true },
+  { code: '00004', name: 'SUBSIDIO', natRubr: '1001', created: '01/2020', type: 'Provento', status: 'ATIVA', mode: 'fixed', val: 0, inss: true, irrf: true, fgts: true },
+  { code: '00010', name: 'DSR E FERIADOS SOBRE VARIAVEIS', natRubr: '1012', created: '05/2024', type: 'Provento', status: 'ATIVA', mode: 'fixed', val: 0, inss: true, irrf: true, fgts: true },
+  { code: '00020', name: 'SALARIO IN NATURA (UTILIDADES)', natRubr: '1010', created: '01/2020', type: 'Provento', status: 'ATIVA', mode: 'fixed', val: 0, inss: true, irrf: true, fgts: true },
+  { code: '00030', name: 'SOBREAVISO E PRONTIDAO', natRubr: '1011', created: '01/2020', type: 'Provento', status: 'ATIVA', mode: 'percent', val: 33.33, inss: true, irrf: true, fgts: true },
+  { code: '00040', name: 'INTERVALOS INTRA/INTERJORNADA', natRubr: '1006', created: '01/2020', type: 'Provento', status: 'ATIVA', mode: 'hourly', val: 1.5, inss: true, irrf: true, fgts: true },
+  { code: '00050', name: 'REMUNERACAO DE DIAS DE AFASTAMENTO', natRubr: '1050', created: '01/2020', type: 'Provento', status: 'ATIVA', mode: 'fixed', val: 0, inss: true, irrf: true, fgts: true },
   { code: '00110', name: 'HORAS EXTRAS 50%', natRubr: '1003', created: '01/2020', type: 'Provento', status: 'ATIVA', mode: 'hourly', val: 1.5, inss: true, irrf: true, fgts: true },
   { code: '00120', name: 'HORAS EXTRAS 100%', natRubr: '1003', created: '01/2020', type: 'Provento', status: 'ATIVA', mode: 'hourly', val: 2.0, inss: true, irrf: true, fgts: true },
+  { code: '00130', name: 'HORAS EXTRAS - BANCO DE HORAS', natRubr: '1004', created: '01/2020', type: 'Provento', status: 'ATIVA', mode: 'hourly', val: 1.5, inss: true, irrf: true, fgts: true },
+  { code: '00201', name: 'ADICIONAL DE FUNCAO / CONFIANCA', natRubr: '1201', created: '01/2020', type: 'Provento', status: 'ATIVA', mode: 'percent', val: 40, inss: true, irrf: true, fgts: true },
+  { code: '00202', name: 'ADICIONAL DE INSALUBRIDADE', natRubr: '1202', created: '01/2020', type: 'Provento', status: 'ATIVA', mode: 'fixed', val: 0, inss: true, irrf: true, fgts: true },
+  { code: '00203', name: 'ADICIONAL DE PERICULOSIDADE', natRubr: '1203', created: '01/2020', type: 'Provento', status: 'ATIVA', mode: 'percent', val: 30, inss: true, irrf: true, fgts: true },
+  { code: '00204', name: 'ADICIONAL DE TRANSFERENCIA', natRubr: '1204', created: '01/2020', type: 'Provento', status: 'ATIVA', mode: 'percent', val: 25, inss: true, irrf: true, fgts: true },
   { code: '00210', name: 'ADICIONAL NOTURNO 20%', natRubr: '1205', created: '01/2020', type: 'Provento', status: 'ATIVA', mode: 'percent', val: 20, inss: true, irrf: true, fgts: true },
+  { code: '00220', name: 'ADICIONAL TEMPO SERVICO (ANUENIO/QUINQUENIO)', natRubr: '1206', created: '01/2020', type: 'Provento', status: 'ATIVA', mode: 'percent', val: 5, inss: true, irrf: true, fgts: true },
   { code: '00310', name: 'GRATIFICACAO / COMISSAO', natRubr: '1207', created: '03/2021', type: 'Provento', status: 'ATIVA', mode: 'fixed', val: 500, inss: true, irrf: true, fgts: true },
+  { code: '00320', name: 'GRATIFICACAO POR ACT / CCT', natRubr: '1210', created: '01/2020', type: 'Provento', status: 'ATIVA', mode: 'fixed', val: 0, inss: true, irrf: true, fgts: true },
+  { code: '00330', name: 'GRATIFICACOES DIVERSAS', natRubr: '1211', created: '01/2020', type: 'Provento', status: 'ATIVA', mode: 'fixed', val: 0, inss: true, irrf: true, fgts: true },
+  { code: '00340', name: 'GUELTAS OU GORJETAS (EMPREGADOR)', natRubr: '1209', created: '01/2020', type: 'Provento', status: 'ATIVA', mode: 'fixed', val: 0, inss: true, irrf: true, fgts: true },
+  { code: '00401', name: 'FERIAS GOZADAS', natRubr: '1016', created: '01/2026', type: 'Provento', status: 'ATIVA', mode: 'fixed', val: 0, inss: true, irrf: true, fgts: true },
+  { code: '00402', name: 'TERCO CONSTITUCIONAL DE FERIAS', natRubr: '1017', created: '01/2026', type: 'Provento', status: 'ATIVA', mode: 'fixed', val: 0, inss: true, irrf: true, fgts: true },
+  { code: '00403', name: 'ADIANTAMENTO DE FERIAS', natRubr: '1015', created: '01/2026', type: 'Provento', status: 'ATIVA', mode: 'fixed', val: 0, inss: false, irrf: false, fgts: false },
+  { code: '00404', name: 'FERIAS - ABONO PECUNIARIO', natRubr: '1023', created: '01/2020', type: 'Provento', status: 'ATIVA', mode: 'fixed', val: 0, inss: false, irrf: false, fgts: false },
+  { code: '00405', name: 'FERIAS - ABONO / GRATIFICACAO ATE 20 DIAS', natRubr: '1022', created: '01/2020', type: 'Provento', status: 'ATIVA', mode: 'fixed', val: 0, inss: false, irrf: false, fgts: false },
+  { code: '00406', name: 'FERIAS - ABONO / GRATIFICACAO > 20 DIAS', natRubr: '1018', created: '01/2020', type: 'Provento', status: 'ATIVA', mode: 'fixed', val: 0, inss: true, irrf: true, fgts: true },
+  { code: '00407', name: 'TERCO SOBRE ABONO FERIAS > 20 DIAS', natRubr: '1019', created: '01/2020', type: 'Provento', status: 'ATIVA', mode: 'fixed', val: 0, inss: true, irrf: true, fgts: true },
+  { code: '00408', name: 'FERIAS EM DOBRO NA VIGENCIA DO CONTRATO', natRubr: '1024', created: '01/2020', type: 'Provento', status: 'ATIVA', mode: 'fixed', val: 0, inss: false, irrf: true, fgts: false },
+  { code: '00420', name: 'SALARIO-FAMILIA', natRubr: '1409', created: '01/2020', type: 'Provento', status: 'ATIVA', mode: 'fixed', val: 0, inss: false, irrf: false, fgts: false },
+  { code: '00430', name: 'AJUDA DE CUSTO (ESOCIAL 1603)', natRubr: '1603', created: '01/2020', type: 'Provento', status: 'ATIVA', mode: 'fixed', val: 0, inss: false, irrf: false, fgts: false },
+  { code: '00440', name: 'AJUDA COMPENSATORIA (LEI 14.020)', natRubr: '1619', created: '01/2020', type: 'Provento', status: 'ATIVA', mode: 'fixed', val: 0, inss: false, irrf: false, fgts: false },
+  { code: '00450', name: 'ALIMENTACAO TICKET/CARTAO (PAT)', natRubr: '1806', created: '01/2020', type: 'Provento', status: 'ATIVA', mode: 'fixed', val: 0, inss: false, irrf: false, fgts: false },
+  { code: '00460', name: 'CESTA BASICA / REFEICAO (PAT)', natRubr: '1808', created: '01/2020', type: 'Provento', status: 'ATIVA', mode: 'fixed', val: 0, inss: false, irrf: false, fgts: false },
+  { code: '00470', name: 'VALE/AUXILIO-TRANSPORTE INDENIZATORIO', natRubr: '1810', created: '01/2026', type: 'Provento', status: 'ATIVA', mode: 'fixed', val: 0, inss: false, irrf: false, fgts: false },
+  { code: '00480', name: 'AUXILIO-TRANSPORTE / COMBUSTIVEL SALARIAL', natRubr: '1811', created: '01/2026', type: 'Provento', status: 'ATIVA', mode: 'fixed', val: 0, inss: true, irrf: true, fgts: true },
+  { code: '00490', name: 'OUTRAS VERBAS SALARIAIS (1099)', natRubr: '1099', created: '01/2020', type: 'Provento', status: 'ATIVA', mode: 'fixed', val: 0, inss: true, irrf: true, fgts: true },
   { code: '00510', name: 'VALE-TRANSPORTE (6%)', natRubr: '9219', created: '01/2020', type: 'Desconto', status: 'ATIVA', mode: 'percent', val: 6, inss: false, irrf: false, fgts: false },
   { code: '00610', name: 'ADIANTAMENTO SALARIAL', natRubr: '9903', created: '01/2020', type: 'Desconto', status: 'ATIVA', mode: 'fixed', val: 0, inss: false, irrf: false, fgts: false },
   { code: '00710', name: 'FALTAS E ATRASOS', natRubr: '9901', created: '01/2020', type: 'Desconto', status: 'ATIVA', mode: 'hourly', val: 1.0, inss: true, irrf: true, fgts: true },
+  { code: '00810', name: 'PENSAO ALIMENTICIA', natRubr: '9931', created: '01/2020', type: 'Desconto', status: 'ATIVA', mode: 'fixed', val: 0, inss: false, irrf: false, fgts: false },
+  { code: '00820', name: 'CONTRIBUICAO SINDICAL / ASSISTENCIAL', natRubr: '9930', created: '01/2020', type: 'Desconto', status: 'ATIVA', mode: 'fixed', val: 0, inss: false, irrf: false, fgts: false },
+  { code: '00890', name: 'OUTROS DESCONTOS (9989)', natRubr: '9989', created: '01/2020', type: 'Desconto', status: 'ATIVA', mode: 'fixed', val: 0, inss: false, irrf: false, fgts: false },
   { code: '00901', name: 'INSS SOBRE SALARIO', natRubr: '9201', created: '01/2020', type: 'Desconto', status: 'ATIVA', mode: 'fixed', val: 0, inss: false, irrf: false, fgts: false },
   { code: '00902', name: 'IRRF RETIDO NA FONTE', natRubr: '9203', created: '01/2020', type: 'Desconto', status: 'ATIVA', mode: 'fixed', val: 0, inss: false, irrf: false, fgts: false }
 ];
@@ -2719,8 +2985,28 @@ function deduplicateEmployeesList(list) {
 let allEmployees = deduplicateEmployeesList(safeParse('erp_dp_emps', initEmployees));
 if (!allEmployees.length) allEmployees = structuredClone(initEmployees);
 
-let rubrics = safeParse('erp_dp_rubs', initRubrics);
-if (!Array.isArray(rubrics) || !rubrics.length) rubrics = structuredClone(initRubrics);
+const RUBRICS_CATALOG_VERSION = 'pulsedp_rubrics_esocial_v19';
+
+function mergeWithEsocialCatalog(currentList) {
+  const base = Array.isArray(currentList) ? currentList : [];
+  const byCode = new Map();
+  for (const r of structuredClone(initRubrics)) {
+    byCode.set(String(r.code).padStart(5, '0'), { ...r, code: String(r.code).padStart(5, '0') });
+  }
+  for (const r of base) {
+    if (!r || !r.code) continue;
+    const normCode = String(r.code).padStart(5, '0');
+    byCode.set(normCode, { ...byCode.get(normCode), ...r, code: normCode });
+  }
+  return Array.from(byCode.values()).sort((a, b) => String(a.code).localeCompare(String(b.code)));
+}
+
+let rubrics = mergeWithEsocialCatalog(safeParse('erp_dp_rubs', initRubrics));
+if (localStorage.getItem('erp_dp_rubrics_ver') !== RUBRICS_CATALOG_VERSION) {
+  rubrics = mergeWithEsocialCatalog(rubrics);
+  localStorage.setItem('erp_dp_rubrics_ver', RUBRICS_CATALOG_VERSION);
+  localStorage.setItem('erp_dp_rubs', JSON.stringify(rubrics));
+}
 
 let tables = Object.assign({}, structuredClone(initTables), safeParse('erp_dp_tabs', initTables));
 let allSavedReceipts = safeParse('erp_dp_receipts', []);
@@ -2761,13 +3047,27 @@ function syncTenantContext() {
   if (!allowedComps.some(c => c.id === activeCompanyId)) {
     activeCompanyId = allowedComps[0]?.id || '';
     if (activeCompanyId) localStorage.setItem('erp_dp_active_company', activeCompanyId);
+    else localStorage.removeItem('erp_dp_active_company');
   }
-  company = allowedComps.find(c => c.id === activeCompanyId) || allowedComps[0] || {
-    ...structuredClone(initCompany),
+  company = allowedComps.find(c => c.id === activeCompanyId) || {
     id: '',
     officeId: getCurrentOfficeId(),
+    tpInsc: '1',
     name: 'Nenhuma empresa vinculada a este escritório',
-    cnpj: '—'
+    cnpj: '—',
+    classTrib: '03',
+    cnae: '',
+    fpas: '515',
+    terceiros: '0079',
+    rat: 2.0,
+    fap: 1.0,
+    indDeson: '0',
+    indEscr: '1',
+    enteFed: '',
+    addr: '',
+    city: office ? (office.city || '') : '',
+    state: 'PR',
+    zip: ''
   };
 
   renderCompanySwitcher(allowedComps);
@@ -2834,7 +3134,9 @@ function applyCloudSnapshot(d) {
     companies[0] = Object.assign({}, companies[0], d.company);
   }
   if (Array.isArray(d.employees) && d.employees.length) allEmployees = deduplicateEmployeesList(d.employees);
-  if (Array.isArray(d.rubrics) && d.rubrics.length) rubrics = d.rubrics;
+  if (Array.isArray(d.rubrics) && d.rubrics.length) {
+    rubrics = mergeWithEsocialCatalog(d.rubrics);
+  }
   if (d.tables) tables = Object.assign({}, structuredClone(initTables), d.tables);
   if (Array.isArray(d.savedReceipts)) allSavedReceipts = d.savedReceipts.map(r => ({ ...r, companyId: r.companyId || 'comp_1' }));
   if (Array.isArray(d.leaves)) allLeaves = d.leaves.map(lv => ({ ...lv, companyId: lv.companyId || 'comp_1' }));
@@ -2890,13 +3192,19 @@ async function pullFromVercel(notify = false, isBackgroundPoll = false) {
   }
 
   isSyncingNow = true;
-  if (!isBackgroundPoll) setCloudStatus('Sincronizando...');
+  if (!isBackgroundPoll && !isCloudConnectedOnce) {
+    setCloudStatus('Sincronizando...');
+  }
   try {
     const sep = ep.url.includes('?') ? '&' : '?';
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 12000);
     const res = await fetch(`${ep.url}${sep}workspace=${encodeURIComponent(WORKSPACE_ID)}&_t=${Date.now()}`, {
       cache: 'no-store',
+      signal: controller.signal,
       headers: { 'x-workspace-id': WORKSPACE_ID }
     });
+    clearTimeout(timeoutId);
     const text = await res.text();
     let json = null;
     try { json = JSON.parse(text); } catch {}
@@ -2905,9 +3213,11 @@ async function pullFromVercel(notify = false, isBackgroundPoll = false) {
     }
     if (json && json.ok && json.data && typeof json.data === 'object') {
       lastCloudError = '';
-      const currentRaw = JSON.stringify(getCloudSnapshot());
+      consecutiveCloudErrors = 0;
+      isCloudConnectedOnce = true;
       const incomingRaw = JSON.stringify(json.data);
-      if (currentRaw !== incomingRaw) {
+      const currentRaw = JSON.stringify(getCloudSnapshot());
+      if (incomingRaw !== lastSyncedSnapshotJson && incomingRaw !== currentRaw) {
         const activeTag = document.activeElement ? document.activeElement.tagName : '';
         const isEditingInput = activeTag === 'INPUT' || activeTag === 'SELECT' || activeTag === 'TEXTAREA';
         const isFormOpen =
@@ -2924,16 +3234,27 @@ async function pullFromVercel(notify = false, isBackgroundPoll = false) {
           activeLaunchSubtabs.forEach(m => switchModuleSubtab(m, 'launch'));
         }
       }
-      setCloudStatus('Conectado', 'ok');
-      if (notify) alert('Dados sincronizados com o PostgreSQL!');
+      lastSyncedSnapshotJson = JSON.stringify(getCloudSnapshot());
+      if (cloudRetryTimer) {
+        clearTimeout(cloudRetryTimer);
+        cloudRetryTimer = null;
+      }
+      setCloudStatus('Nuvem (Postgres)', 'ok');
+      if (notify) alert('Dados sincronizados com o banco em nuvem (PostgreSQL)!');
     } else {
       isSyncingNow = false;
       await pushToVercel(notify);
       return;
     }
   } catch (err) {
-    lastCloudError = err && err.message ? err.message : String(err);
-    setCloudStatus('Erro Postgres', 'warn');
+    lastCloudError = err && err.name === 'AbortError'
+      ? 'Tempo limite excedido ao falar com /api/state (PostgreSQL)'
+      : (err && err.message ? err.message : String(err));
+    consecutiveCloudErrors += 1;
+    if (!isCloudConnectedOnce || consecutiveCloudErrors >= 2) {
+      setCloudStatus('Reconectando...', 'warn');
+    }
+    scheduleCloudRetry();
     if (notify) alert(`Falha ao conectar no PostgreSQL:\n${lastCloudError}`);
   } finally {
     isSyncingNow = false;
@@ -2944,22 +3265,29 @@ async function pushToVercel(notify = false) {
   const ep = resolveCloudEndpoint();
   if (!ep.url) {
     lastCloudError = ep.reason;
-    setCloudStatus('Salvo local', 'warn');
+    setCloudStatus('Sem servidor API', 'warn');
     return;
   }
 
-  setCloudStatus('Salvando...');
+  if (!isCloudConnectedOnce) {
+    setCloudStatus('Salvando...');
+  }
   try {
     const sep = ep.url.includes('?') ? '&' : '?';
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 12000);
+    const snap = getCloudSnapshot();
     const res = await fetch(`${ep.url}${sep}workspace=${encodeURIComponent(WORKSPACE_ID)}`, {
       method: 'POST',
       cache: 'no-store',
+      signal: controller.signal,
       headers: {
         'Content-Type': 'application/json',
         'x-workspace-id': WORKSPACE_ID
       },
-      body: JSON.stringify({ data: getCloudSnapshot() })
+      body: JSON.stringify({ data: snap })
     });
+    clearTimeout(timeoutId);
     const text = await res.text();
     let json = null;
     try { json = JSON.parse(text); } catch {}
@@ -2970,11 +3298,24 @@ async function pushToVercel(notify = false) {
       throw new Error(json.error || 'Erro ao salvar no PostgreSQL');
     }
     lastCloudError = '';
-    setCloudStatus('Conectado', 'ok');
-    if (notify) alert('Dados salvos no PostgreSQL!');
+    consecutiveCloudErrors = 0;
+    isCloudConnectedOnce = true;
+    lastSyncedSnapshotJson = JSON.stringify(snap);
+    if (cloudRetryTimer) {
+      clearTimeout(cloudRetryTimer);
+      cloudRetryTimer = null;
+    }
+    setCloudStatus('Nuvem (Postgres)', 'ok');
+    if (notify) alert('Dados salvos no banco em nuvem (PostgreSQL)!');
   } catch (err) {
-    lastCloudError = err && err.message ? err.message : String(err);
-    setCloudStatus('Erro ao salvar', 'warn');
+    lastCloudError = err && err.name === 'AbortError'
+      ? 'Tempo limite excedido ao salvar em /api/state (PostgreSQL)'
+      : (err && err.message ? err.message : String(err));
+    consecutiveCloudErrors += 1;
+    if (!isCloudConnectedOnce || consecutiveCloudErrors >= 2) {
+      setCloudStatus('Reconectando...', 'warn');
+    }
+    scheduleCloudRetry();
   }
 }
 
@@ -2999,32 +3340,73 @@ async function saveAll(options = {}) {
   });
 }
 
+let lastDbPingAt = 0;
+
+async function validateDbConnectionTick() {
+  if (document.hidden) return;
+  const screen = document.getElementById('loginScreen');
+  if (screen && !screen.classList.contains('hidden')) return;
+  const ep = resolveCloudEndpoint();
+  if (!ep.url) return;
+
+  // If never connected yet or status is not 'Nuvem (Postgres)', try pulling/connecting right away
+  const currentStatusText = document.getElementById('topCloudStatus')?.textContent || '';
+  if (!isCloudConnectedOnce || currentStatusText !== 'Nuvem (Postgres)') {
+    if (!isSyncingNow && !hasPendingLocalSave) {
+      await pullFromVercel(false, true);
+    }
+    return;
+  }
+
+  // When already connected, validate health/sync every 1s without overloading:
+  // do a lightweight check every 1s and a full snapshot sync every 8s (or immediately if pending)
+  const now = Date.now();
+  if (hasPendingLocalSave && !isSyncingNow) {
+    await pushToVercel(false);
+    return;
+  }
+  if (now - lastDbPingAt >= 8000 && !isSyncingNow) {
+    lastDbPingAt = now;
+    await pullFromVercel(false, true);
+  }
+}
+
 function startAutoSyncLoop() {
   if (autoSyncIntervalId) clearInterval(autoSyncIntervalId);
+  validateDbConnectionTick();
   autoSyncIntervalId = setInterval(() => {
-    if (document.hidden) return;
-    const screen = document.getElementById('loginScreen');
-    if (screen && !screen.classList.contains('hidden')) return;
-    pullFromVercel(false, true);
-  }, 10000);
+    validateDbConnectionTick();
+  }, 1000);
 }
 
 // CADASTRO DE ESCRITÓRIOS & USUÁRIOS DE ACESSO VINCULADOS
+function getScopedOfficesForCurrentSession() {
+  const curId = getCurrentOfficeId();
+  return offices.filter(o => o.id === curId);
+}
+
+function getScopedUsersForCurrentSession() {
+  const curId = getCurrentOfficeId();
+  return accessUsers.filter(u => u.officeId === curId);
+}
+
 function renderOfficesAndUsers() {
+  const curOfficeId = getCurrentOfficeId();
+  const scopedOffices = getScopedOfficesForCurrentSession();
+  const scopedUsers = getScopedUsersForCurrentSession();
+
   const oTb = document.querySelector('#officesTable tbody');
   if (oTb) {
-    oTb.innerHTML = offices.map(o => {
+    oTb.innerHTML = scopedOffices.map(o => {
       const linkedCount = companies.filter(c => c.officeId === o.id).length;
-      const isCurrent = o.id === getCurrentOfficeId();
       return `
         <tr>
-          <td><b>${esc(o.name)}</b> ${isCurrent ? '<span class="badge b-green">Logado</span>' : ''}<br><span style="font-size:11px;color:var(--text-muted)">${esc(o.city || '')} ${o.resp ? '• ' + esc(o.resp) : ''}</span></td>
+          <td><b>${esc(o.name)}</b> <span class="badge b-green">Seu Escritório</span><br><span style="font-size:11px;color:var(--text-muted)">${esc(o.city || '')} ${o.resp ? '• ' + esc(o.resp) : ''}</span></td>
           <td>${esc(o.cnpj)}</td>
           <td><span class="badge b-indigo">${linkedCount} empresa(s)</span></td>
           <td>
             <div class="actions-cell">
-              <button type="button" class="btn btn-ghost btn-sm" onclick="editOffice('${o.id}')" title="Editar">✏️</button>
-              <button type="button" class="btn btn-danger-soft btn-sm" onclick="deleteOffice('${o.id}')" title="Excluir">🗑️</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="editOffice('${o.id}')" title="Editar meu escritório">✏️</button>
             </div>
           </td>
         </tr>`;
@@ -3033,29 +3415,32 @@ function renderOfficesAndUsers() {
 
   const uOfficeSel = document.getElementById('uOfficeId');
   if (uOfficeSel) {
-    const prev = uOfficeSel.value;
-    uOfficeSel.innerHTML = offices.map(o => `<option value="${o.id}">${esc(o.name)} (${esc(o.cnpj)})</option>`).join('');
-    if (prev && offices.some(o => o.id === prev)) uOfficeSel.value = prev;
-    else uOfficeSel.value = getCurrentOfficeId();
+    uOfficeSel.innerHTML = scopedOffices.map(o => `<option value="${o.id}">${esc(o.name)} (${esc(o.cnpj)})</option>`).join('');
+    uOfficeSel.value = curOfficeId;
   }
 
   const uTb = document.querySelector('#usersTable tbody');
   if (uTb) {
-    uTb.innerHTML = accessUsers.map(u => {
-      const off = offices.find(o => o.id === u.officeId);
-      return `
-        <tr>
-          <td><b>${esc(u.user)}</b></td>
-          <td>${esc(u.fullName || u.user)}<br><span style="font-size:11px;color:var(--text-muted)">${esc(u.role || 'Analista')}</span></td>
-          <td><span class="badge b-indigo">${esc(off ? off.name : 'Sem escritório')}</span></td>
-          <td>
-            <div class="actions-cell">
-              <button type="button" class="btn btn-ghost btn-sm" onclick="editAccessUser('${u.id}')" title="Editar">✏️</button>
-              <button type="button" class="btn btn-danger-soft btn-sm" onclick="deleteAccessUser('${u.id}')" title="Excluir">🗑️</button>
-            </div>
-          </td>
-        </tr>`;
-    }).join('');
+    if (!scopedUsers.length) {
+      uTb.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:14px">Nenhum usuário vinculado a este escritório.</td></tr>';
+    } else {
+      uTb.innerHTML = scopedUsers.map(u => {
+        const off = offices.find(o => o.id === u.officeId);
+        const isSelf = currentSession && String(u.email || u.user || '').toLowerCase() === String(currentSession.email || currentSession.user || '').toLowerCase();
+        return `
+          <tr>
+            <td><b>${esc(u.email || u.user)}</b></td>
+            <td>${esc(u.fullName || u.user)}<br><span style="font-size:11px;color:var(--text-muted)">${esc(u.role || 'Analista')}</span></td>
+            <td><span class="badge b-indigo">${esc(off ? off.name : 'Sem escritório')}</span></td>
+            <td>
+              <div class="actions-cell">
+                <button type="button" class="btn btn-ghost btn-sm" onclick="editAccessUser('${u.id}')" title="Editar usuário">✏️</button>
+                ${!isSelf ? `<button type="button" class="btn btn-danger-soft btn-sm" onclick="deleteAccessUser('${u.id}')" title="Excluir usuário">🗑️</button>` : ''}
+              </div>
+            </td>
+          </tr>`;
+      }).join('');
+    }
   }
 }
 
@@ -3066,6 +3451,7 @@ function resetOfficeForm() {
 }
 
 function editOffice(id) {
+  if (id !== getCurrentOfficeId()) return;
   const o = offices.find(x => x.id === id);
   if (!o) return;
   editOfficeId = id;
@@ -3112,20 +3498,21 @@ function deleteOffice(id) {
 function resetUserForm() {
   editUserId = null;
   document.getElementById('userFormTitle').textContent = 'Vincular Usuário de Acesso ao Escritório';
-  ['uFullName', 'uLogin', 'uPass'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  ['uFullName', 'uEmail', 'uPass'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
   const sel = document.getElementById('uOfficeId');
   if (sel) sel.value = getCurrentOfficeId();
 }
 
 function editAccessUser(id) {
-  const u = accessUsers.find(x => x.id === id);
+  const u = accessUsers.find(x => x.id === id && x.officeId === getCurrentOfficeId());
   if (!u) return;
   editUserId = id;
-  document.getElementById('userFormTitle').textContent = `Editar Acesso (${u.user})`;
+  const uEmailVal = u.email || u.user || '';
+  document.getElementById('userFormTitle').textContent = `Editar Acesso (${uEmailVal})`;
   document.getElementById('uOfficeId').value = u.officeId;
   document.getElementById('uFullName').value = u.fullName || '';
   document.getElementById('uRole').value = u.role || 'Analista DP / Folha';
-  document.getElementById('uLogin').value = u.user;
+  document.getElementById('uEmail').value = uEmailVal;
   document.getElementById('uPass').value = u.pass;
 }
 
@@ -3133,19 +3520,21 @@ function saveAccessUser() {
   const officeId = document.getElementById('uOfficeId').value;
   const fullName = document.getElementById('uFullName').value.trim();
   const role = document.getElementById('uRole').value;
-  const user = document.getElementById('uLogin').value.trim().toLowerCase();
+  const email = document.getElementById('uEmail').value.trim().toLowerCase();
   const pass = document.getElementById('uPass').value.trim();
 
   if (!officeId) { alert('O acesso precisa obrigatoriamente estar vinculado a um escritório.'); return; }
-  if (!user || !pass) { alert('Informe o login e a senha de acesso.'); return; }
+  if (!email || !pass) { alert('Informe o e-mail e a senha de acesso.'); return; }
 
-  const dup = accessUsers.find(x => x.id !== editUserId && x.user.toLowerCase() === user);
-  if (dup) { alert(`Já existe um usuário com o login "${user}".`); return; }
+  const dup = accessUsers.find(x => x.id !== editUserId && String(x.email || x.user || '').toLowerCase() === email);
+  if (dup) { alert(`Já existe um usuário com o e-mail "${email}".`); return; }
 
   if (editUserId) {
-    accessUsers = accessUsers.map(u => u.id === editUserId ? { ...u, officeId, fullName: fullName || user, role, user, pass } : u);
-    if (currentSession && currentSession.user.toLowerCase() === user) {
+    accessUsers = accessUsers.map(u => u.id === editUserId ? { ...u, officeId, fullName: fullName || email, role, email, user: email, pass, emailVerified: true } : u);
+    if (currentSession && String(currentSession.email || currentSession.user || '').toLowerCase() === email) {
       currentSession.officeId = officeId;
+      currentSession.email = email;
+      currentSession.user = email;
       try {
         sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(currentSession));
         localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(currentSession));
@@ -3154,7 +3543,7 @@ function saveAccessUser() {
       boot();
     }
   } else {
-    accessUsers.push({ id: 'usr_' + Date.now(), officeId, fullName: fullName || user, role, user, pass });
+    accessUsers.push({ id: 'usr_' + Date.now(), officeId, fullName: fullName || email, role, email, user: email, pass, emailVerified: true });
   }
   resetUserForm();
   renderOfficesAndUsers();
@@ -3162,7 +3551,10 @@ function saveAccessUser() {
 }
 
 function deleteAccessUser(id) {
-  if (accessUsers.length <= 1) { alert('Mantenha pelo menos 1 usuário de acesso.'); return; }
+  const target = accessUsers.find(u => u.id === id);
+  if (!target || target.officeId !== getCurrentOfficeId()) return;
+  const scopedUsers = getScopedUsersForCurrentSession();
+  if (scopedUsers.length <= 1) { alert('Mantenha pelo menos 1 usuário vinculado a este escritório.'); return; }
   if (!confirm('Remover usuário de acesso?')) return;
   accessUsers = accessUsers.filter(u => u.id !== id);
   renderOfficesAndUsers();
@@ -4170,8 +4562,10 @@ function openRubricForm(code = null) {
     document.getElementById('rFgts').checked = r.fgts;
   } else {
     editRubCode = null;
+    const maxNum = rubrics.reduce((m, r) => Math.max(m, parseInt(String(r.code || '0').replace(/\D/g, ''), 10) || 0), 0);
+    const nextCode = String(maxNum + 1).padStart(5, '0');
     document.getElementById('rubricFormTitle').textContent = 'Adicionar RH - Rubrica';
-    document.getElementById('rCode').value = '';
+    document.getElementById('rCode').value = nextCode;
     document.getElementById('rCode').disabled = false;
     document.getElementById('rName').value = '';
     document.getElementById('rCreated').value = '11/2026';
@@ -4192,7 +4586,8 @@ function closeRubricForm() {
 }
 
 function saveRubric() {
-  const code = document.getElementById('rCode').value.trim();
+  const rawCode = document.getElementById('rCode').value.trim().replace(/\D/g, '');
+  const code = rawCode ? rawCode.padStart(5, '0').slice(-5) : '';
   const name = document.getElementById('rName').value.trim().toUpperCase();
   const created = document.getElementById('rCreated').value.trim();
   if (!code || !name || !created) { alert('Preencha todos os campos obrigatórios (*).'); return; }
@@ -5300,26 +5695,199 @@ function hideLoginScreen() {
   ensureSingleActivePanel();
 }
 
+let pendingEmailVerification = null;
+
+function switchAuthScreen(mode = 'login') {
+  const loginForm = document.getElementById('authLoginView');
+  const regForm = document.getElementById('authRegisterView');
+  const loginErr = document.getElementById('loginError');
+  const regFb = document.getElementById('registerFeedback');
+  if (loginErr) loginErr.classList.remove('show');
+  if (regFb) { regFb.style.display = 'none'; regFb.classList.remove('show'); }
+
+  if (mode === 'register') {
+    if (loginForm) loginForm.style.display = 'none';
+    if (regForm) regForm.style.display = 'block';
+    backToAccountDetailsStep();
+    setTimeout(() => document.getElementById('regEmail')?.focus(), 40);
+  } else {
+    if (regForm) regForm.style.display = 'none';
+    if (loginForm) loginForm.style.display = 'block';
+    setTimeout(() => document.getElementById('loginEmail')?.focus(), 40);
+  }
+}
+
+function backToAccountDetailsStep() {
+  const dStep = document.getElementById('registerStepDetails');
+  const vStep = document.getElementById('registerStepVerify');
+  const regFb = document.getElementById('registerFeedback');
+  if (dStep) dStep.style.display = 'block';
+  if (vStep) vStep.style.display = 'none';
+  if (regFb) { regFb.style.display = 'none'; regFb.classList.remove('show'); }
+}
+
+function showRegisterFeedback(msg, isError = true) {
+  const el = document.getElementById('registerFeedback');
+  if (!el) return;
+  el.textContent = msg;
+  el.style.display = 'block';
+  el.style.background = isError ? 'var(--danger-soft)' : 'var(--success-soft)';
+  el.style.color = isError ? 'var(--danger-text)' : 'var(--success-text)';
+  el.style.borderColor = isError ? '#fecaca' : 'var(--success-border)';
+  el.classList.add('show');
+}
+
+function handleCreateAccountRequest(ev) {
+  if (ev) ev.preventDefault();
+  const email = (document.getElementById('regEmail')?.value || '').trim().toLowerCase();
+  const pass = (document.getElementById('regPass')?.value || '').trim();
+  const officeName = (document.getElementById('regOfficeName')?.value || '').trim().toUpperCase();
+  const officeCnpj = (document.getElementById('regOfficeCnpj')?.value || '').trim();
+  const officeCity = (document.getElementById('regOfficeCity')?.value || '').trim();
+
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  if (!emailRegex.test(email)) {
+    showRegisterFeedback('Informe um endereço de e-mail válido para validação.', true);
+    document.getElementById('regEmail')?.focus();
+    return;
+  }
+  if (pass.length < 4) {
+    showRegisterFeedback('A senha deve ter pelo menos 4 caracteres.', true);
+    document.getElementById('regPass')?.focus();
+    return;
+  }
+  if (!officeName || !officeCnpj) {
+    showRegisterFeedback('Informe o Nome do Escritório e o CNPJ / CRC.', true);
+    return;
+  }
+  const alreadyExists = accessUsers.some(u =>
+    String(u.email || u.user || '').toLowerCase() === email
+  );
+  if (alreadyExists) {
+    showRegisterFeedback('Este e-mail já possui conta cadastrada. Use a tela Entrar.', true);
+    return;
+  }
+
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  pendingEmailVerification = {
+    email,
+    pass,
+    officeName,
+    officeCnpj,
+    officeCity,
+    code,
+    expiresAt: Date.now() + 10 * 60 * 1000
+  };
+
+  document.getElementById('registerStepDetails').style.display = 'none';
+  document.getElementById('registerStepVerify').style.display = 'block';
+  document.getElementById('verifyEmailTargetText').textContent =
+    `Enviamos um código de validação de 6 dígitos para ${email}.`;
+  const hintBox = document.getElementById('verifyPreviewCodeBox');
+  const hintVal = document.getElementById('verifyCodeHintValue');
+  if (hintBox && hintVal) {
+    hintVal.textContent = code;
+    hintBox.style.display = 'block';
+  }
+  const codeInput = document.getElementById('regVerifyCode');
+  if (codeInput) {
+    codeInput.value = '';
+    setTimeout(() => codeInput.focus(), 40);
+  }
+  showRegisterFeedback(`Código de validação gerado para ${email}. Confirme abaixo para ativar a conta.`, false);
+}
+
+function handleConfirmEmailAndCreateAccount() {
+  const codeInput = (document.getElementById('regVerifyCode')?.value || '').trim();
+  if (!pendingEmailVerification) {
+    showRegisterFeedback('Sessão de validação expirada. Preencha os dados novamente.', true);
+    backToAccountDetailsStep();
+    return;
+  }
+  if (Date.now() > pendingEmailVerification.expiresAt) {
+    pendingEmailVerification = null;
+    showRegisterFeedback('O código de validação expirou. Gere um novo código.', true);
+    backToAccountDetailsStep();
+    return;
+  }
+  if (codeInput !== pendingEmailVerification.code) {
+    showRegisterFeedback('Código de validação inválido. Confira os 6 dígitos e tente novamente.', true);
+    document.getElementById('regVerifyCode')?.focus();
+    return;
+  }
+
+  const { email, pass, officeName, officeCnpj, officeCity } = pendingEmailVerification;
+  pendingEmailVerification = null;
+
+  const officeId = 'esc_' + Date.now();
+  offices.push({
+    id: officeId,
+    name: officeName,
+    cnpj: officeCnpj,
+    city: officeCity,
+    resp: email
+  });
+  accessUsers.push({
+    id: 'usr_' + Date.now(),
+    email,
+    user: email,
+    pass,
+    fullName: officeName,
+    role: 'Administrador Escritório',
+    officeId,
+    emailVerified: true
+  });
+
+  currentSession = {
+    email,
+    user: email,
+    fullName: officeName,
+    role: 'Administrador Escritório',
+    officeId,
+    emailVerified: true,
+    loginAt: Date.now()
+  };
+  setStoredSession(currentSession);
+  activeCompanyId = '';
+  localStorage.removeItem('erp_dp_active_company');
+
+  syncTenantContext();
+  hideLoginScreen();
+  boot();
+  promptFirstCompanyIfNeeded(true);
+  saveAll({ syncCloud: true, notifyCloud: false });
+}
+
 function handleLogin(ev) {
   if (ev) ev.preventDefault();
-  const uInput = document.getElementById('loginUser');
+  const eInput = document.getElementById('loginEmail');
   const pInput = document.getElementById('loginPass');
   const err = document.getElementById('loginError');
-  const userVal = (uInput?.value || '').trim().toLowerCase();
+  const emailVal = (eInput?.value || '').trim().toLowerCase();
   const passVal = (pInput?.value || '').trim();
 
   const matched = accessUsers.find(u =>
-    String(u.user || '').toLowerCase() === userVal &&
+    String(u.email || u.user || '').toLowerCase() === emailVal &&
     String(u.pass || '') === passVal &&
     offices.some(o => o.id === u.officeId)
   );
 
   if (matched) {
+    if (matched.emailVerified === false) {
+      if (err) {
+        err.textContent = 'Este e-mail ainda não foi validado. Crie ou valide a conta na tela Criar conta.';
+        err.classList.add('show');
+      }
+      return;
+    }
+    const resolvedEmail = String(matched.email || matched.user || '').toLowerCase();
     currentSession = {
-      user: matched.user,
-      fullName: matched.fullName || matched.user,
+      email: resolvedEmail,
+      user: resolvedEmail,
+      fullName: matched.fullName || resolvedEmail,
       role: matched.role || 'Administrador Escritório',
       officeId: matched.officeId,
+      emailVerified: true,
       loginAt: Date.now()
     };
     setStoredSession(currentSession);
@@ -5327,10 +5895,13 @@ function handleLogin(ev) {
     syncTenantContext();
     hideLoginScreen();
     boot();
+    if (getOfficeCompanies().length === 0) {
+      promptFirstCompanyIfNeeded(true);
+    }
     pullFromVercel(false, false);
   } else {
     if (err) {
-      err.textContent = 'Usuário, senha ou vínculo de escritório inválidos.';
+      err.textContent = 'E-mail ou senha inválidos.';
       err.classList.add('show');
     }
     if (pInput) { pInput.value = ''; pInput.focus(); }
@@ -5338,26 +5909,27 @@ function handleLogin(ev) {
 }
 
 function logoutSystem() {
-  const prevUser = currentSession?.user || '';
+  const prevEmail = currentSession?.email || currentSession?.user || '';
   currentSession = null;
   setStoredSession(null);
-  showLoginScreen(prevUser);
+  switchAuthScreen('login');
+  const eInput = document.getElementById('loginEmail');
+  if (eInput && prevEmail) eInput.value = prevEmail;
+  showLoginScreen('');
 }
 
 function checkAuthSession() {
   const sess = getStoredSession();
-  const validUser = sess && sess.user && sess.officeId &&
-    accessUsers.some(u => String(u.user || '').toLowerCase() === String(sess.user).toLowerCase() && u.officeId === sess.officeId) &&
-    offices.some(o => o.id === sess.officeId);
-
-  if (validUser) {
-    currentSession = sess;
+  if (sess && (sess.email || sess.user) && sess.officeId) {
+    const emailNorm = String(sess.email || sess.user).toLowerCase();
+    currentSession = { ...sess, email: emailNorm, user: emailNorm };
+    setStoredSession(currentSession);
     syncTenantContext();
     hideLoginScreen();
     return true;
   }
   currentSession = null;
-  setStoredSession(null);
+  switchAuthScreen('login');
   showLoginScreen('');
   return false;
 }
@@ -5426,15 +5998,44 @@ function boot() {
   ['payroll', 'vacation', 'thirteenth', 'termination'].forEach(m => switchModuleSubtab(m, 'manager'));
   refreshCompetenceUI();
   renderAllModuleManagers();
+  promptFirstCompanyIfNeeded(false);
   ensureSingleActivePanel();
 }
 
 applyThemePrefs();
-if (checkAuthSession()) {
-  boot();
-  pullFromVercel(false, false);
+let compControl = {};
+try {
+  compControl = JSON.parse(localStorage.getItem('erp_dp_comp_control') || '{}') || {};
+} catch {
+  compControl = {};
 }
-startAutoSyncLoop();
+
+async function restoreSessionAndCloudOnF5() {
+  const storedSess = getStoredSession();
+  if (storedSess && storedSess.user && storedSess.officeId) {
+    currentSession = storedSess;
+    setStoredSession(storedSess);
+    syncTenantContext();
+    hideLoginScreen();
+    boot();
+    setCloudStatus('Verificando banco...', 'muted');
+    await pullFromVercel(false, false);
+    if (!currentSession && storedSess) {
+      currentSession = storedSess;
+      setStoredSession(storedSess);
+      syncTenantContext();
+      hideLoginScreen();
+      boot();
+    }
+    if (!isCloudConnectedOnce) {
+      scheduleCloudRetry();
+    }
+  } else {
+    checkAuthSession();
+  }
+  startAutoSyncLoop();
+}
+restoreSessionAndCloudOnF5();
 
 function getCompanyInitials(name) {
   const clean = String(name || '')
@@ -5570,7 +6171,6 @@ function handleManageCompaniesFromMenu() {
 // ============================================================
 // CONTROLE DE COMPETÊNCIA (ABRIR / FECHAR) E GERENCIADOR POR TELA
 // ============================================================
-let compControl = JSON.parse(localStorage.getItem('erp_dp_comp_control') || '{}');
 
 function formatCompBR(ym) {
   if (!ym || !String(ym).includes('-')) return ym || '—';
@@ -5587,6 +6187,7 @@ function sync13YearFromComp() {
 }
 
 function getCompanyCompState(cid = company.id) {
+  if (typeof compControl !== 'object' || !compControl) compControl = {};
   const key = cid || 'default';
   if (!compControl[key]) {
     compControl[key] = {
@@ -5985,6 +6586,94 @@ function getFriendlyLaunchIcon(mod) {
     termination: '🚪'
   };
   return icons[mod] || '📄';
+}
+
+
+function toggleLoginOfficeRegister(show) {
+  const box = document.getElementById('loginOfficeRegisterBox');
+  const err = document.getElementById('loginError');
+  if (err) err.classList.remove('show');
+  if (box) box.style.display = show ? 'block' : 'none';
+  if (show) {
+    setTimeout(() => document.getElementById('regOfficeName')?.focus(), 40);
+  }
+}
+
+function handleRegisterOfficeFromLogin() {
+  const name = (document.getElementById('regOfficeName')?.value || '').trim().toUpperCase();
+  const cnpj = (document.getElementById('regOfficeCnpj')?.value || '').trim();
+  const city = (document.getElementById('regOfficeCity')?.value || '').trim();
+  const user = (document.getElementById('regOfficeUser')?.value || '').trim().toLowerCase();
+  const pass = (document.getElementById('regOfficePass')?.value || '').trim();
+
+  if (!name || !cnpj || !user || !pass) {
+    alert('Preencha Nome do Escritório, CNPJ, Usuário de Acesso e Senha.');
+    return;
+  }
+  if (accessUsers.some(u => String(u.user || '').toLowerCase() === user)) {
+    alert('Este usuário de acesso já está em uso. Escolha outro nome de usuário.');
+    return;
+  }
+
+  const officeId = 'esc_' + Date.now();
+  offices.push({
+    id: officeId,
+    name,
+    cnpj,
+    city,
+    resp: user
+  });
+  accessUsers.push({
+    id: 'usr_' + Date.now(),
+    officeId,
+    fullName: name,
+    role: 'Administrador Escritório',
+    user,
+    pass
+  });
+
+  currentSession = {
+    user,
+    fullName: name,
+    role: 'Administrador Escritório',
+    officeId,
+    loginAt: Date.now()
+  };
+  setStoredSession(currentSession);
+  activeCompanyId = '';
+  localStorage.removeItem('erp_dp_active_company');
+
+  toggleLoginOfficeRegister(false);
+  syncTenantContext();
+  hideLoginScreen();
+  boot();
+  promptFirstCompanyIfNeeded(true);
+  saveAll();
+}
+
+function promptFirstCompanyIfNeeded(forceOpenForm = false) {
+  const banner = document.getElementById('firstAccessCompanyBanner');
+  const hasComps = getOfficeCompanies().length > 0;
+  if (banner) {
+    banner.classList.toggle('visible', !hasComps);
+  }
+  if (!hasComps && forceOpenForm) {
+    const compNavBtn = document.querySelector('aside button[data-panel="company"]');
+    if (compNavBtn) compNavBtn.click();
+    if (typeof openCompanyForm === 'function') {
+      setTimeout(() => openCompanyForm(), 60);
+    }
+  }
+}
+
+
+function restoreEsocialCatalog() {
+  if (!confirm('Carregar/mesclar todas as rubricas padrão do eSocial mantendo suas rubricas personalizadas?')) return;
+  rubrics = mergeWithEsocialCatalog(rubrics);
+  localStorage.setItem('erp_dp_rubrics_ver', RUBRICS_CATALOG_VERSION);
+  renderRubrics();
+  populateSelects();
+  saveAll({ syncCloud: true, notifyCloud: false });
 }
 
 </script>
