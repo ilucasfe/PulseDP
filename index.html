@@ -3229,6 +3229,7 @@ async function pullFromVercel(notify = false, isBackgroundPoll = false) {
             document.getElementById(`subpane_${m}_launch`)?.classList.contains('active')
           );
           applyCloudSnapshot(json.data);
+      enforceCurrentOfficeAccessStatus();
           saveLocalOnly();
           boot();
           activeLaunchSubtabs.forEach(m => switchModuleSubtab(m, 'launch'));
@@ -3342,32 +3343,62 @@ async function saveAll(options = {}) {
 
 let lastDbPingAt = 0;
 
+async function refreshLoginLockNoticeIfReleased() {
+  const screen = document.getElementById('loginScreen');
+  if (!screen || screen.classList.contains('hidden')) return;
+  const err = document.getElementById('loginError');
+  if (!err || !err.classList.contains('show')) return;
+  const emailVal = (document.getElementById('loginEmail')?.value || '').trim().toLowerCase();
+  if (!emailVal) return;
+  const matchedUser = Array.isArray(accessUsers)
+    ? accessUsers.find(u => String(u.email || u.user || '').toLowerCase() === emailVal)
+    : null;
+  if (!matchedUser) return;
+  const off = Array.isArray(offices) ? offices.find(o => o.id === matchedUser.officeId) : null;
+  if (off && off.status !== 'LIMITADO') {
+    err.textContent = 'Acesso liberado! Você já pode entrar com seu e-mail e senha.';
+    err.style.background = 'var(--success-soft)';
+    err.style.color = 'var(--success-text)';
+    err.style.borderColor = 'var(--success-border)';
+  }
+}
+
 async function validateDbConnectionTick() {
   if (document.hidden) return;
-  const screen = document.getElementById('loginScreen');
-  if (screen && !screen.classList.contains('hidden')) return;
   const ep = resolveCloudEndpoint();
   if (!ep.url) return;
+
+  const screen = document.getElementById('loginScreen');
+  const isOnLoginScreen = !!(screen && !screen.classList.contains('hidden'));
 
   // If never connected yet or status is not 'Nuvem (Postgres)', try pulling/connecting right away
   const currentStatusText = document.getElementById('topCloudStatus')?.textContent || '';
   if (!isCloudConnectedOnce || currentStatusText !== 'Nuvem (Postgres)') {
     if (!isSyncingNow && !hasPendingLocalSave) {
       await pullFromVercel(false, true);
+      refreshLoginLockNoticeIfReleased();
     }
     return;
   }
 
-  // When already connected, validate health/sync every 1s without overloading:
-  // do a lightweight check every 1s and a full snapshot sync every 8s (or immediately if pending)
+  if (!isOnLoginScreen) {
+    enforceCurrentOfficeAccessStatus();
+  }
+
+  // Re-consult PostgreSQL every 1s both inside the app AND on the login screen
   const now = Date.now();
-  if (hasPendingLocalSave && !isSyncingNow) {
+  if (!isOnLoginScreen && hasPendingLocalSave && !isSyncingNow) {
     await pushToVercel(false);
     return;
   }
-  if (now - lastDbPingAt >= 8000 && !isSyncingNow) {
+  if (now - lastDbPingAt >= 1000 && !isSyncingNow) {
     lastDbPingAt = now;
     await pullFromVercel(false, true);
+    if (!isOnLoginScreen) {
+      enforceCurrentOfficeAccessStatus();
+    } else {
+      refreshLoginLockNoticeIfReleased();
+    }
   }
 }
 
@@ -5901,7 +5932,12 @@ function handleLogin(ev) {
       loginAt: Date.now()
     };
     setStoredSession(currentSession);
-    if (err) err.classList.remove('show');
+    if (err) {
+      err.classList.remove('show');
+      err.style.background = '';
+      err.style.color = '';
+      err.style.borderColor = '';
+    }
     syncTenantContext();
     hideLoginScreen();
     boot();
@@ -6697,6 +6733,23 @@ function restoreEsocialCatalog() {
   renderRubrics();
   populateSelects();
   saveAll({ syncCloud: true, notifyCloud: false });
+}
+
+
+function enforceCurrentOfficeAccessStatus() {
+  if (!currentSession || !currentSession.officeId) return;
+  const curOff = Array.isArray(offices) ? offices.find(o => o.id === currentSession.officeId) : null;
+  if (curOff && curOff.status === 'LIMITADO') {
+    currentSession = null;
+    setStoredSession(null);
+    switchAuthScreen('login');
+    showLoginScreen('');
+    const err = document.getElementById('loginError');
+    if (err) {
+      err.textContent = 'O acesso deste escritório foi limitado no momento. Fale com o administrador do sistema.';
+      err.classList.add('show');
+    }
+  }
 }
 
 </script>
