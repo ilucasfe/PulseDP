@@ -901,7 +901,7 @@ body:not(.auth-locked) .app{display:grid}
       <div class="header-pills">
         <div class="pill"><span class="dot-live"></span> Comp.: <b id="topComp">11/2026</b></div>
         <div class="pill">Equipe: <b id="topEmpCount">0</b> ativos</div>
-        <div class="pill" onclick="showCloudDiagnostics()" style="cursor:pointer" title="Clique para ver detalhes da conexão PostgreSQL">Postgres: <b id="topCloudStatus">Local</b></div>
+        <div class="pill" onclick="showCloudDiagnostics()" style="cursor:pointer" title="Clique para ver detalhes do banco em nuvem (PostgreSQL)">Banco: <b id="topCloudStatus">Nuvem</b></div>
         <button class="btn btn-ghost btn-sm" type="button" id="btnThemeToggle" onclick="toggleThemeMode()" title="Alternar modo claro/escuro">🌙 Escuro</button>
         <button class="btn btn-ghost btn-sm" type="button" onclick="toggleThemePanel()" title="Personalizar cores do sistema">🎨 Cores</button>
         <button class="btn btn-ghost btn-sm" type="button" onclick="logoutSystem()" title="Sair do sistema">Sair</button>
@@ -2513,11 +2513,30 @@ const DEFAULT_CLOUD_API_URL = '/api/state';
 try { localStorage.removeItem(CLOUD_API_STORAGE_KEY); } catch {}
 let CLOUD_API_URL = DEFAULT_CLOUD_API_URL;
 const WORKSPACE_ID = '6b013134917c7ced9de2805f';
+const CLOUD_STRICT_MODE = true;
 let cloudSyncTimer = null;
+let cloudRetryTimer = null;
 let autoSyncIntervalId = null;
 let isSyncingNow = false;
 let hasPendingLocalSave = false;
 let lastCloudError = '';
+
+function scheduleCloudRetry() {
+  if (!CLOUD_STRICT_MODE) return;
+  if (window.location.protocol === 'file:') return;
+  if (cloudRetryTimer) clearTimeout(cloudRetryTimer);
+  cloudRetryTimer = setTimeout(async () => {
+    if (isSyncingNow) {
+      scheduleCloudRetry();
+      return;
+    }
+    if (hasPendingLocalSave) {
+      await pushToVercel(false);
+    } else {
+      await pullFromVercel(false, true);
+    }
+  }, 2500);
+}
 
 const initOffices = [
   {
@@ -2924,8 +2943,12 @@ async function pullFromVercel(notify = false, isBackgroundPoll = false) {
           activeLaunchSubtabs.forEach(m => switchModuleSubtab(m, 'launch'));
         }
       }
-      setCloudStatus('Conectado', 'ok');
-      if (notify) alert('Dados sincronizados com o PostgreSQL!');
+      if (cloudRetryTimer) {
+        clearTimeout(cloudRetryTimer);
+        cloudRetryTimer = null;
+      }
+      setCloudStatus('Nuvem (Postgres)', 'ok');
+      if (notify) alert('Dados sincronizados com o banco em nuvem (PostgreSQL)!');
     } else {
       isSyncingNow = false;
       await pushToVercel(notify);
@@ -2933,7 +2956,8 @@ async function pullFromVercel(notify = false, isBackgroundPoll = false) {
     }
   } catch (err) {
     lastCloudError = err && err.message ? err.message : String(err);
-    setCloudStatus('Erro Postgres', 'warn');
+    setCloudStatus('Reconectando...', 'warn');
+    scheduleCloudRetry();
     if (notify) alert(`Falha ao conectar no PostgreSQL:\n${lastCloudError}`);
   } finally {
     isSyncingNow = false;
@@ -2970,11 +2994,16 @@ async function pushToVercel(notify = false) {
       throw new Error(json.error || 'Erro ao salvar no PostgreSQL');
     }
     lastCloudError = '';
-    setCloudStatus('Conectado', 'ok');
-    if (notify) alert('Dados salvos no PostgreSQL!');
+    if (cloudRetryTimer) {
+      clearTimeout(cloudRetryTimer);
+      cloudRetryTimer = null;
+    }
+    setCloudStatus('Nuvem (Postgres)', 'ok');
+    if (notify) alert('Dados salvos no banco em nuvem (PostgreSQL)!');
   } catch (err) {
     lastCloudError = err && err.message ? err.message : String(err);
-    setCloudStatus('Erro ao salvar', 'warn');
+    setCloudStatus('Reconectando...', 'warn');
+    scheduleCloudRetry();
   }
 }
 
