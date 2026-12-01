@@ -2510,11 +2510,8 @@ const fmtDateBR = iso => iso ? iso.split('-').reverse().join('/') : '—';
 
 const CLOUD_API_STORAGE_KEY = 'pulsedp_cloud_api_url_v1';
 const DEFAULT_CLOUD_API_URL = '/api/state';
+try { localStorage.removeItem(CLOUD_API_STORAGE_KEY); } catch {}
 let CLOUD_API_URL = DEFAULT_CLOUD_API_URL;
-try {
-  const savedApi = localStorage.getItem(CLOUD_API_STORAGE_KEY);
-  if (savedApi && savedApi.trim()) CLOUD_API_URL = savedApi.trim();
-} catch {}
 const WORKSPACE_ID = '6b013134917c7ced9de2805f';
 let cloudSyncTimer = null;
 let autoSyncIntervalId = null;
@@ -2831,7 +2828,7 @@ function applyCloudSnapshot(d) {
       ...structuredClone(initCompany),
       ...c,
       id: c.id || ('comp_' + (idx + 1)),
-      officeId: c.officeId || offices[0].id
+      officeId: c.officeId || (offices[0] && offices[0].id) || 'esc_matriz'
     }));
   } else if (d.company && d.company.name) {
     companies[0] = Object.assign({}, companies[0], d.company);
@@ -2841,8 +2838,8 @@ function applyCloudSnapshot(d) {
   if (d.tables) tables = Object.assign({}, structuredClone(initTables), d.tables);
   if (Array.isArray(d.savedReceipts)) allSavedReceipts = d.savedReceipts.map(r => ({ ...r, companyId: r.companyId || 'comp_1' }));
   if (Array.isArray(d.leaves)) allLeaves = d.leaves.map(lv => ({ ...lv, companyId: lv.companyId || 'comp_1' }));
-  if (d.compControl && typeof d.compControl === 'object') {
-    compControl = d.compControl;
+  if (d.compControl && typeof d.compControl === 'object' && Object.keys(d.compControl).length) {
+    compControl = Object.assign({}, compControl, d.compControl);
     saveCompControlLocal();
   }
   syncTenantContext();
@@ -2896,7 +2893,8 @@ async function pullFromVercel(notify = false, isBackgroundPoll = false) {
   if (!isBackgroundPoll) setCloudStatus('Sincronizando...');
   try {
     const sep = ep.url.includes('?') ? '&' : '?';
-    const res = await fetch(`${ep.url}${sep}workspace=${encodeURIComponent(WORKSPACE_ID)}`, {
+    const res = await fetch(`${ep.url}${sep}workspace=${encodeURIComponent(WORKSPACE_ID)}&_t=${Date.now()}`, {
+      cache: 'no-store',
       headers: { 'x-workspace-id': WORKSPACE_ID }
     });
     const text = await res.text();
@@ -2905,7 +2903,7 @@ async function pullFromVercel(notify = false, isBackgroundPoll = false) {
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}${json && json.error ? ' - ' + json.error : ''}`);
     }
-    if (json && json.ok && json.data) {
+    if (json && json.ok && json.data && typeof json.data === 'object') {
       lastCloudError = '';
       const currentRaw = JSON.stringify(getCloudSnapshot());
       const incomingRaw = JSON.stringify(json.data);
@@ -2917,9 +2915,13 @@ async function pullFromVercel(notify = false, isBackgroundPoll = false) {
           document.getElementById('rubricFormBox')?.style.display === 'block' ||
           document.getElementById('companyFormBox')?.style.display === 'block';
         if (!isBackgroundPoll || (!isEditingInput && !isFormOpen)) {
+          const activeLaunchSubtabs = ['payroll', 'vacation', 'thirteenth', 'termination'].filter(m =>
+            document.getElementById(`subpane_${m}_launch`)?.classList.contains('active')
+          );
           applyCloudSnapshot(json.data);
           saveLocalOnly();
           boot();
+          activeLaunchSubtabs.forEach(m => switchModuleSubtab(m, 'launch'));
         }
       }
       setCloudStatus('Conectado', 'ok');
@@ -2951,6 +2953,7 @@ async function pushToVercel(notify = false) {
     const sep = ep.url.includes('?') ? '&' : '?';
     const res = await fetch(`${ep.url}${sep}workspace=${encodeURIComponent(WORKSPACE_ID)}`, {
       method: 'POST',
+      cache: 'no-store',
       headers: {
         'Content-Type': 'application/json',
         'x-workspace-id': WORKSPACE_ID

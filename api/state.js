@@ -37,6 +37,9 @@ function getPool() {
   if (!pool) {
     pool = new Pool({
       connectionString,
+      max: 3,
+      idleTimeoutMillis: 20000,
+      connectionTimeoutMillis: 10000,
       ssl:
         connectionString.includes('localhost') || connectionString.includes('127.0.0.1')
           ? false
