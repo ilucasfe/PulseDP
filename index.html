@@ -3236,7 +3236,6 @@ async function pullFromVercel(notify = false, isBackgroundPoll = false) {
           );
           applyCloudSnapshot(json.data);
         if (typeof evaluateOfficeReleaseStatus === 'function') evaluateOfficeReleaseStatus();
-      enforceCurrentOfficeAccessStatus();
           saveLocalOnly();
           boot();
           activeLaunchSubtabs.forEach(m => switchModuleSubtab(m, 'launch'));
@@ -3474,6 +3473,49 @@ function evaluateOfficeReleaseStatus() {
   }
 }
 
+let isCheckingReleaseOnly = false;
+
+async function checkOfficeReleaseStatusOnly() {
+  if (isCheckingReleaseOnly || hasPendingLocalSave) return;
+  const ep = resolveCloudEndpoint();
+  if (!ep.url) return;
+
+  isCheckingReleaseOnly = true;
+  try {
+    const sep = ep.url.includes('?') ? '&' : '?';
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
+    const res = await fetch(`${ep.url}${sep}workspace=${encodeURIComponent(WORKSPACE_ID)}&_t=${Date.now()}`, {
+      cache: 'no-store',
+      signal: controller.signal,
+      headers: { 'x-workspace-id': WORKSPACE_ID }
+    });
+    clearTimeout(timeoutId);
+    if (!res.ok) return;
+    const text = await res.text();
+    let json = null;
+    try { json = JSON.parse(text); } catch {}
+    if (json && json.ok && json.data && typeof json.data === 'object') {
+      lastCloudError = '';
+      consecutiveCloudErrors = 0;
+      isCloudConnectedOnce = true;
+      if (Array.isArray(json.data.offices) && json.data.offices.length) {
+        offices = json.data.offices;
+        localStorage.setItem('erp_dp_offices', JSON.stringify(offices));
+      }
+      if (Array.isArray(json.data.accessUsers) && json.data.accessUsers.length) {
+        accessUsers = json.data.accessUsers;
+        localStorage.setItem('erp_dp_users', JSON.stringify(accessUsers));
+      }
+      setCloudStatus('Nuvem (Postgres)', 'ok');
+    }
+  } catch {
+    // Silent background check; full sync handles retry status
+  } finally {
+    isCheckingReleaseOnly = false;
+  }
+}
+
 async function validateDbConnectionTick() {
   if (document.hidden) return;
   const ep = resolveCloudEndpoint();
@@ -3482,28 +3524,31 @@ async function validateDbConnectionTick() {
   const screen = document.getElementById('loginScreen');
   const isOnLoginScreen = !!(screen && !screen.classList.contains('hidden'));
 
+  if (!isOnLoginScreen && hasPendingLocalSave && !isSyncingNow) {
+    await pushToVercel(false);
+    return;
+  }
+
   const currentStatusText = document.getElementById('topCloudStatus')?.textContent || '';
   if (!isCloudConnectedOnce || currentStatusText !== 'Nuvem (Postgres)') {
     if (!isSyncingNow && !hasPendingLocalSave) {
       await pullFromVercel(false, true);
-      refreshLoginLockNoticeIfReleased();
-      if (!isOnLoginScreen) evaluateOfficeReleaseStatus();
+      if (isOnLoginScreen) {
+        refreshLoginLockNoticeIfReleased();
+      } else {
+        evaluateOfficeReleaseStatus();
+      }
     }
-    return;
-  }
-
-  if (!isOnLoginScreen && hasPendingLocalSave && !isSyncingNow) {
-    await pushToVercel(false);
     return;
   }
 
   // On login screen, check every 2 seconds for release; when logged in, check every 10 seconds for block/release
   const now = Date.now();
   const pollIntervalMs = isOnLoginScreen ? 2000 : 10000;
-  if (now - lastReleaseCheckAt >= pollIntervalMs && !isSyncingNow) {
+  if (now - lastReleaseCheckAt >= pollIntervalMs && !isSyncingNow && !isCheckingReleaseOnly) {
     lastReleaseCheckAt = now;
     lastDbPingAt = now;
-    await pullFromVercel(false, true);
+    await checkOfficeReleaseStatusOnly();
     if (isOnLoginScreen) {
       refreshLoginLockNoticeIfReleased();
     } else {
@@ -6175,7 +6220,7 @@ async function restoreSessionAndCloudOnF5() {
     syncTenantContext();
     hideLoginScreen();
     boot();
-    setCloudStatus('Verificando banco...', 'muted');
+    setCloudStatus('Sincronizando...', 'muted');
     await pullFromVercel(false, false);
     if (!currentSession && storedSess) {
       currentSession = storedSess;
@@ -6191,6 +6236,7 @@ async function restoreSessionAndCloudOnF5() {
   } else {
     checkAuthSession();
   }
+  lastReleaseCheckAt = Date.now();
   startAutoSyncLoop();
 }
 restoreSessionAndCloudOnF5();
