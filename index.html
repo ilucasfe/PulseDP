@@ -2373,7 +2373,7 @@ body:not(.auth-locked) .app{display:grid}
         <div class="page-head">
           <div>
             <h1>Cadastro de Escritórios & Acessos</h1>
-            <p>Cadastre escritórios contábeis/matrizes e vincule cada usuário de acesso a um escritório específico. Cada login enxerga apenas as empresas do seu escritório.</p>
+            <p>Visualização e gestão restritas ao escritório logado e aos usuários vinculados a ele.</p>
           </div>
         </div>
 
@@ -2381,7 +2381,7 @@ body:not(.auth-locked) .app{display:grid}
           <div class="card">
             <div class="card-header">
               <h3 class="card-title" id="officeFormTitle">Cadastrar / Editar Escritório</h3>
-              <button type="button" class="btn btn-ghost btn-sm" onclick="resetOfficeForm()">+ Novo</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="editOffice(getCurrentOfficeId())">↻ Recarregar Dados</button>
             </div>
             <div class="grid two">
               <div style="grid-column:span 2"><label>Nome / Razão Social do Escritório <span class="req">*</span></label><input id="oName" placeholder="Ex.: Contabilidade Londrina & Associados"></div>
@@ -3275,21 +3275,33 @@ function startAutoSyncLoop() {
 }
 
 // CADASTRO DE ESCRITÓRIOS & USUÁRIOS DE ACESSO VINCULADOS
+function getScopedOfficesForCurrentSession() {
+  const curId = getCurrentOfficeId();
+  return offices.filter(o => o.id === curId);
+}
+
+function getScopedUsersForCurrentSession() {
+  const curId = getCurrentOfficeId();
+  return accessUsers.filter(u => u.officeId === curId);
+}
+
 function renderOfficesAndUsers() {
+  const curOfficeId = getCurrentOfficeId();
+  const scopedOffices = getScopedOfficesForCurrentSession();
+  const scopedUsers = getScopedUsersForCurrentSession();
+
   const oTb = document.querySelector('#officesTable tbody');
   if (oTb) {
-    oTb.innerHTML = offices.map(o => {
+    oTb.innerHTML = scopedOffices.map(o => {
       const linkedCount = companies.filter(c => c.officeId === o.id).length;
-      const isCurrent = o.id === getCurrentOfficeId();
       return `
         <tr>
-          <td><b>${esc(o.name)}</b> ${isCurrent ? '<span class="badge b-green">Logado</span>' : ''}<br><span style="font-size:11px;color:var(--text-muted)">${esc(o.city || '')} ${o.resp ? '• ' + esc(o.resp) : ''}</span></td>
+          <td><b>${esc(o.name)}</b> <span class="badge b-green">Seu Escritório</span><br><span style="font-size:11px;color:var(--text-muted)">${esc(o.city || '')} ${o.resp ? '• ' + esc(o.resp) : ''}</span></td>
           <td>${esc(o.cnpj)}</td>
           <td><span class="badge b-indigo">${linkedCount} empresa(s)</span></td>
           <td>
             <div class="actions-cell">
-              <button type="button" class="btn btn-ghost btn-sm" onclick="editOffice('${o.id}')" title="Editar">✏️</button>
-              <button type="button" class="btn btn-danger-soft btn-sm" onclick="deleteOffice('${o.id}')" title="Excluir">🗑️</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="editOffice('${o.id}')" title="Editar meu escritório">✏️</button>
             </div>
           </td>
         </tr>`;
@@ -3298,29 +3310,32 @@ function renderOfficesAndUsers() {
 
   const uOfficeSel = document.getElementById('uOfficeId');
   if (uOfficeSel) {
-    const prev = uOfficeSel.value;
-    uOfficeSel.innerHTML = offices.map(o => `<option value="${o.id}">${esc(o.name)} (${esc(o.cnpj)})</option>`).join('');
-    if (prev && offices.some(o => o.id === prev)) uOfficeSel.value = prev;
-    else uOfficeSel.value = getCurrentOfficeId();
+    uOfficeSel.innerHTML = scopedOffices.map(o => `<option value="${o.id}">${esc(o.name)} (${esc(o.cnpj)})</option>`).join('');
+    uOfficeSel.value = curOfficeId;
   }
 
   const uTb = document.querySelector('#usersTable tbody');
   if (uTb) {
-    uTb.innerHTML = accessUsers.map(u => {
-      const off = offices.find(o => o.id === u.officeId);
-      return `
-        <tr>
-          <td><b>${esc(u.email || u.user)}</b></td>
-          <td>${esc(u.fullName || u.user)}<br><span style="font-size:11px;color:var(--text-muted)">${esc(u.role || 'Analista')}</span></td>
-          <td><span class="badge b-indigo">${esc(off ? off.name : 'Sem escritório')}</span></td>
-          <td>
-            <div class="actions-cell">
-              <button type="button" class="btn btn-ghost btn-sm" onclick="editAccessUser('${u.id}')" title="Editar">✏️</button>
-              <button type="button" class="btn btn-danger-soft btn-sm" onclick="deleteAccessUser('${u.id}')" title="Excluir">🗑️</button>
-            </div>
-          </td>
-        </tr>`;
-    }).join('');
+    if (!scopedUsers.length) {
+      uTb.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text-muted);padding:14px">Nenhum usuário vinculado a este escritório.</td></tr>';
+    } else {
+      uTb.innerHTML = scopedUsers.map(u => {
+        const off = offices.find(o => o.id === u.officeId);
+        const isSelf = currentSession && String(u.email || u.user || '').toLowerCase() === String(currentSession.email || currentSession.user || '').toLowerCase();
+        return `
+          <tr>
+            <td><b>${esc(u.email || u.user)}</b></td>
+            <td>${esc(u.fullName || u.user)}<br><span style="font-size:11px;color:var(--text-muted)">${esc(u.role || 'Analista')}</span></td>
+            <td><span class="badge b-indigo">${esc(off ? off.name : 'Sem escritório')}</span></td>
+            <td>
+              <div class="actions-cell">
+                <button type="button" class="btn btn-ghost btn-sm" onclick="editAccessUser('${u.id}')" title="Editar usuário">✏️</button>
+                ${!isSelf ? `<button type="button" class="btn btn-danger-soft btn-sm" onclick="deleteAccessUser('${u.id}')" title="Excluir usuário">🗑️</button>` : ''}
+              </div>
+            </td>
+          </tr>`;
+      }).join('');
+    }
   }
 }
 
@@ -3331,6 +3346,7 @@ function resetOfficeForm() {
 }
 
 function editOffice(id) {
+  if (id !== getCurrentOfficeId()) return;
   const o = offices.find(x => x.id === id);
   if (!o) return;
   editOfficeId = id;
@@ -3383,7 +3399,7 @@ function resetUserForm() {
 }
 
 function editAccessUser(id) {
-  const u = accessUsers.find(x => x.id === id);
+  const u = accessUsers.find(x => x.id === id && x.officeId === getCurrentOfficeId());
   if (!u) return;
   editUserId = id;
   const uEmailVal = u.email || u.user || '';
@@ -3430,7 +3446,10 @@ function saveAccessUser() {
 }
 
 function deleteAccessUser(id) {
-  if (accessUsers.length <= 1) { alert('Mantenha pelo menos 1 usuário de acesso.'); return; }
+  const target = accessUsers.find(u => u.id === id);
+  if (!target || target.officeId !== getCurrentOfficeId()) return;
+  const scopedUsers = getScopedUsersForCurrentSession();
+  if (scopedUsers.length <= 1) { alert('Mantenha pelo menos 1 usuário vinculado a este escritório.'); return; }
   if (!confirm('Remover usuário de acesso?')) return;
   accessUsers = accessUsers.filter(u => u.id !== id);
   renderOfficesAndUsers();
