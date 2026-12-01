@@ -2528,7 +2528,7 @@ function scheduleCloudRetry() {
   if (!CLOUD_STRICT_MODE) return;
   if (window.location.protocol === 'file:') return;
   if (cloudRetryTimer) clearTimeout(cloudRetryTimer);
-  const delayMs = Math.min(10000, 1500 + consecutiveCloudErrors * 1000);
+  const delayMs = 1000;
   cloudRetryTimer = setTimeout(async () => {
     if (isSyncingNow) {
       scheduleCloudRetry();
@@ -3061,14 +3061,43 @@ async function saveAll(options = {}) {
   });
 }
 
+let lastDbPingAt = 0;
+
+async function validateDbConnectionTick() {
+  if (document.hidden) return;
+  const screen = document.getElementById('loginScreen');
+  if (screen && !screen.classList.contains('hidden')) return;
+  const ep = resolveCloudEndpoint();
+  if (!ep.url) return;
+
+  // If never connected yet or status is not 'Nuvem (Postgres)', try pulling/connecting right away
+  const currentStatusText = document.getElementById('topCloudStatus')?.textContent || '';
+  if (!isCloudConnectedOnce || currentStatusText !== 'Nuvem (Postgres)') {
+    if (!isSyncingNow && !hasPendingLocalSave) {
+      await pullFromVercel(false, true);
+    }
+    return;
+  }
+
+  // When already connected, validate health/sync every 1s without overloading:
+  // do a lightweight check every 1s and a full snapshot sync every 8s (or immediately if pending)
+  const now = Date.now();
+  if (hasPendingLocalSave && !isSyncingNow) {
+    await pushToVercel(false);
+    return;
+  }
+  if (now - lastDbPingAt >= 8000 && !isSyncingNow) {
+    lastDbPingAt = now;
+    await pullFromVercel(false, true);
+  }
+}
+
 function startAutoSyncLoop() {
   if (autoSyncIntervalId) clearInterval(autoSyncIntervalId);
+  validateDbConnectionTick();
   autoSyncIntervalId = setInterval(() => {
-    if (document.hidden) return;
-    const screen = document.getElementById('loginScreen');
-    if (screen && !screen.classList.contains('hidden')) return;
-    pullFromVercel(false, true);
-  }, 25000);
+    validateDbConnectionTick();
+  }, 1000);
 }
 
 // CADASTRO DE ESCRITÓRIOS & USUÁRIOS DE ACESSO VINCULADOS
@@ -5488,14 +5517,22 @@ function boot() {
 }
 
 applyThemePrefs();
+let compControl = {};
+try {
+  compControl = JSON.parse(localStorage.getItem('erp_dp_comp_control') || '{}') || {};
+} catch {
+  compControl = {};
+}
+
 async function restoreSessionAndCloudOnF5() {
   const storedSess = getStoredSession();
   if (storedSess && storedSess.user && storedSess.officeId) {
     currentSession = storedSess;
+    setStoredSession(storedSess);
     syncTenantContext();
     hideLoginScreen();
     boot();
-    setCloudStatus('Sincronizando...', 'muted');
+    setCloudStatus('Verificando banco...', 'muted');
     await pullFromVercel(false, false);
     if (!currentSession && storedSess) {
       currentSession = storedSess;
@@ -5503,6 +5540,9 @@ async function restoreSessionAndCloudOnF5() {
       syncTenantContext();
       hideLoginScreen();
       boot();
+    }
+    if (!isCloudConnectedOnce) {
+      scheduleCloudRetry();
     }
   } else {
     checkAuthSession();
@@ -5645,7 +5685,6 @@ function handleManageCompaniesFromMenu() {
 // ============================================================
 // CONTROLE DE COMPETÊNCIA (ABRIR / FECHAR) E GERENCIADOR POR TELA
 // ============================================================
-let compControl = JSON.parse(localStorage.getItem('erp_dp_comp_control') || '{}');
 
 function formatCompBR(ym) {
   if (!ym || !String(ym).includes('-')) return ym || '—';
@@ -5662,6 +5701,7 @@ function sync13YearFromComp() {
 }
 
 function getCompanyCompState(cid = company.id) {
+  if (typeof compControl !== 'object' || !compControl) compControl = {};
   const key = cid || 'default';
   if (!compControl[key]) {
     compControl[key] = {
