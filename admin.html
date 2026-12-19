@@ -132,6 +132,51 @@ tr:last-child td{border-bottom:none}
       <span id="adminSaveHint" style="font-size:12.5px;color:var(--text-muted)">Sincronização automática ativa a cada 1s</span>
     </div>
 
+
+    <div class="card" style="padding:18px;margin-bottom:20px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px">
+        <div>
+          <h3 style="margin:0;font-size:15px">Configuração SMTP do Admin (Verificação de E-mail &amp; Reset de Senha)</h3>
+          <p style="margin:4px 0 0 0;font-size:12px;color:var(--text-muted)">Os envios de código de verificação no cadastro e redefinição de senha utilizam este servidor SMTP salvo no PostgreSQL.</p>
+        </div>
+        <span id="smtpStatusBadge" class="badge warn">Não configurado</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:12px">
+        <div class="field" style="margin:0">
+          <label for="smtpHost">Host SMTP</label>
+          <input id="smtpHost" type="text" placeholder="smtp.gmail.com">
+        </div>
+        <div class="field" style="margin:0">
+          <label for="smtpPort">Porta</label>
+          <input id="smtpPort" type="number" placeholder="587" value="587">
+        </div>
+        <div class="field" style="margin:0">
+          <label for="smtpSecure">SSL/TLS</label>
+          <select id="smtpSecure" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:14px">
+            <option value="false">STARTTLS (587)</option>
+            <option value="true">SSL/TLS Direto (465)</option>
+          </select>
+        </div>
+        <div class="field" style="margin:0">
+          <label for="smtpUser">Usuário SMTP</label>
+          <input id="smtpUser" type="text" placeholder="seu@email.com">
+        </div>
+        <div class="field" style="margin:0">
+          <label for="smtpPass">Senha / App Password</label>
+          <input id="smtpPass" type="password" placeholder="••••••••••••">
+        </div>
+        <div class="field" style="margin:0">
+          <label for="smtpFrom">Remetente (From)</label>
+          <input id="smtpFrom" type="text" placeholder="PulseDP <no-reply@suaempresa.com>">
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap">
+        <input id="smtpTestTo" type="email" placeholder="E-mail para teste" style="padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:13px;min-width:220px">
+        <button type="button" class="btn btn-sm" onclick="testAdminSmtp()">✉ Testar SMTP</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveAdminSmtp()">💾 Salvar SMTP</button>
+      </div>
+    </div>
+
     <div class="card">
       <div class="tablewrap">
         <table>
@@ -271,6 +316,7 @@ async function refreshFromCloud(showToast = false) {
       });
       setDbPill('Banco: Nuvem (Postgres)', 'ok');
       renderAdminDashboard();
+      fillSmtpFormFromCloud();
       if (showToast) alert('Dados atualizados do PostgreSQL.');
     }
   } catch {
@@ -415,6 +461,85 @@ if (sessionStorage.getItem(ADMIN_KEY_STORAGE) === '1') {
 } else {
   setDbPill('Banco: Pronto', 'ok');
 }
+
+function fillSmtpFormFromCloud() {
+  const s = cloudData && cloudData.smtpConfig ? cloudData.smtpConfig : null;
+  const badge = document.getElementById('smtpStatusBadge');
+  if (s && s.host && s.user) {
+    if (document.getElementById('smtpHost')) document.getElementById('smtpHost').value = s.host || '';
+    if (document.getElementById('smtpPort')) document.getElementById('smtpPort').value = s.port || 587;
+    if (document.getElementById('smtpSecure')) document.getElementById('smtpSecure').value = String(!!s.secure);
+    if (document.getElementById('smtpUser')) document.getElementById('smtpUser').value = s.user || '';
+    if (document.getElementById('smtpPass')) document.getElementById('smtpPass').value = s.pass || '';
+    if (document.getElementById('smtpFrom')) document.getElementById('smtpFrom').value = s.from || '';
+    if (badge) { badge.textContent = 'Configurado'; badge.className = 'badge ok'; }
+  } else if (badge) {
+    badge.textContent = 'Não configurado';
+    badge.className = 'badge warn';
+  }
+}
+
+async function saveAdminSmtp() {
+  const host = (document.getElementById('smtpHost')?.value || '').trim();
+  const port = Number(document.getElementById('smtpPort')?.value || 587);
+  const secure = document.getElementById('smtpSecure')?.value === 'true';
+  const user = (document.getElementById('smtpUser')?.value || '').trim();
+  const pass = (document.getElementById('smtpPass')?.value || '').trim();
+  const from = (document.getElementById('smtpFrom')?.value || '').trim() || user;
+  if (!host || !user || !pass) {
+    alert('Preencha Host SMTP, Usuário e Senha.');
+    return;
+  }
+  cloudData.smtpConfig = { host, port, secure, user, pass, from };
+  setDbPill('Banco: Salvando SMTP...', 'warn');
+  try {
+    const res = await fetch(`/api/state?workspace=${encodeURIComponent(WORKSPACE_ID)}`, {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', 'x-workspace-id': WORKSPACE_ID },
+      body: JSON.stringify({ data: cloudData })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const json = await res.json();
+    if (json && json.ok === false) throw new Error(json.error || 'Erro ao salvar');
+    setDbPill('Banco: Nuvem (Postgres)', 'ok');
+    fillSmtpFormFromCloud();
+    alert('Configuração SMTP salva no PostgreSQL com sucesso!');
+  } catch (err) {
+    alert('Erro ao salvar SMTP: ' + (err.message || err));
+  }
+}
+
+async function testAdminSmtp() {
+  const to = (document.getElementById('smtpTestTo')?.value || '').trim();
+  if (!to) { alert('Informe um e-mail destinatário para o teste.'); return; }
+  const overrideSmtp = {
+    host: (document.getElementById('smtpHost')?.value || '').trim(),
+    port: Number(document.getElementById('smtpPort')?.value || 587),
+    secure: document.getElementById('smtpSecure')?.value === 'true',
+    user: (document.getElementById('smtpUser')?.value || '').trim(),
+    pass: (document.getElementById('smtpPass')?.value || '').trim(),
+    from: (document.getElementById('smtpFrom')?.value || '').trim()
+  };
+  try {
+    const res = await fetch('/api/mail', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        to,
+        subject: 'Teste SMTP — PulseDP Admin',
+        text: 'Seu servidor SMTP foi configurado corretamente no Painel Master do PulseDP.',
+        overrideSmtp
+      })
+    });
+    const json = await res.json();
+    if (!res.ok || !json.ok) throw new Error(json.error || ('HTTP ' + res.status));
+    alert('E-mail de teste enviado com sucesso para ' + to + '!');
+  } catch (err) {
+    alert('Falha no envio SMTP: ' + (err.message || err));
+  }
+}
+
 </script>
 </body>
 </html>

@@ -3289,12 +3289,14 @@ function getCloudSnapshot() {
     leaves: allLeaves,
     compControl,
     fiscalNotes: allFiscalNotes,
-    accountingEntries: allAccountingEntries
+    accountingEntries: allAccountingEntries,
+    smtpConfig: cachedSmtpConfig || undefined
   };
 }
 
 function applyCloudSnapshot(d) {
   if (!d || typeof d !== 'object') return;
+  if (d.smtpConfig && typeof d.smtpConfig === 'object') cachedSmtpConfig = d.smtpConfig;
   if (Array.isArray(d.offices) && d.offices.length) offices = d.offices;
   if (Array.isArray(d.accessUsers) && d.accessUsers.length) accessUsers = d.accessUsers;
   if (Array.isArray(d.companies) && d.companies.length) {
@@ -7510,6 +7512,96 @@ document.querySelectorAll('button[data-panel="fiscal"], button[data-panel="accou
   });
 });
 
+
+let cachedSmtpConfig = null;
+let pendingResetEmail = '';
+let pendingResetCode = '';
+
+async function sendSystemEmailViaSmtp(to, subject, text, html) {
+  try {
+    const res = await fetch('/api/mail', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ to, subject, text, html })
+    });
+    const json = await res.json();
+    return { ok: !!(res.ok && json && json.ok), error: json && json.error ? json.error : '' };
+  } catch (err) {
+    return { ok: false, error: err && err.message ? err.message : 'Erro de rede' };
+  }
+}
+
+function openResetPasswordModal() {
+  pendingResetEmail = '';
+  pendingResetCode = '';
+  const m = document.getElementById('resetPasswordModal');
+  if (m) m.style.display = 'flex';
+  const msg = document.getElementById('resetMsg');
+  if (msg) msg.style.display = 'none';
+  if (document.getElementById('resetStep2')) document.getElementById('resetStep2').style.display = 'none';
+  if (document.getElementById('btnSendResetCode')) document.getElementById('btnSendResetCode').style.display = 'inline-flex';
+  if (document.getElementById('btnConfirmResetPass')) document.getElementById('btnConfirmResetPass').style.display = 'none';
+}
+
+function closeResetPasswordModal() {
+  const m = document.getElementById('resetPasswordModal');
+  if (m) m.style.display = 'none';
+}
+
+async function sendPasswordResetCode() {
+  const email = (document.getElementById('resetEmailInput')?.value || '').trim().toLowerCase();
+  const msg = document.getElementById('resetMsg');
+  if (!email) { alert('Informe seu e-mail.'); return; }
+  const userObj = Array.isArray(accessUsers)
+    ? accessUsers.find(u => String(u.email || u.user || '').toLowerCase() === email)
+    : null;
+  if (!userObj) {
+    if (msg) { msg.textContent = 'E-mail não encontrado na base de usuários.'; msg.style.display = 'block'; }
+    return;
+  }
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  pendingResetEmail = email;
+  pendingResetCode = code;
+
+  const sent = await sendSystemEmailViaSmtp(
+    email,
+    'Código de Redefinição de Senha — PulseDP',
+    `Seu código para redefinir sua senha no PulseDP é: ${code}`,
+    `<p>Olá,</p><p>Seu código de verificação para redefinir sua senha no <b>PulseDP</b> é:</p><h2 style="letter-spacing:4px">${code}</h2>`
+  );
+
+  if (document.getElementById('resetStep2')) document.getElementById('resetStep2').style.display = 'block';
+  if (document.getElementById('btnSendResetCode')) document.getElementById('btnSendResetCode').style.display = 'none';
+  if (document.getElementById('btnConfirmResetPass')) document.getElementById('btnConfirmResetPass').style.display = 'inline-flex';
+
+  if (msg) {
+    msg.style.display = 'block';
+    msg.textContent = sent.ok
+      ? `Código enviado para ${email}! Verifique sua caixa de entrada.`
+      : `SMTP não enviou (${sent.error || 'configure no /admin'}).`;
+  }
+}
+
+async function confirmPasswordReset() {
+  const code = (document.getElementById('resetCodeInput')?.value || '').trim();
+  const newPass = (document.getElementById('resetNewPassInput')?.value || '').trim();
+  const msg = document.getElementById('resetMsg');
+  if (!code || code !== pendingResetCode) {
+    if (msg) { msg.textContent = 'Código de verificação inválido.'; msg.style.display = 'block'; }
+    return;
+  }
+  if (!newPass || newPass.length < 4) {
+    if (msg) { msg.textContent = 'Informe uma nova senha com pelo menos 4 caracteres.'; msg.style.display = 'block'; }
+    return;
+  }
+  const idx = accessUsers.findIndex(u => String(u.email || u.user || '').toLowerCase() === pendingResetEmail);
+  if (idx === -1) return;
+  accessUsers[idx].pass = newPass;
+  await saveAll({ syncCloud: true, notifyCloud: false });
+  closeResetPasswordModal();
+  alert('Senha redefinida com sucesso! Você já pode entrar com a nova senha.');
+}
+
 </script>
 
 <div id="lockWarningModal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.65);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px">
@@ -7526,6 +7618,34 @@ document.querySelectorAll('button[data-panel="fiscal"], button[data-panel="accou
     </div>
     <div style="display:flex;justify-content:flex-end">
       <button type="button" class="btn btn-primary" onclick="dismissLockWarningPopup()">OK</button>
+    </div>
+  </div>
+</div>
+
+
+<div id="resetPasswordModal" style="display:none;position:fixed;inset:0;z-index:9998;background:rgba(15,23,42,.65);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px">
+  <div style="max-width:410px;width:100%;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:14px;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,.35)">
+    <h3 style="margin:0 0 6px 0;font-size:18px">Redefinir Senha de Acesso</h3>
+    <p style="margin:0 0 14px 0;font-size:13px;color:var(--text-muted)">Informe seu e-mail cadastrado para receber o código de 6 dígitos e criar uma nova senha.</p>
+    <div id="resetMsg" style="display:none;font-size:12.5px;padding:8px 10px;border-radius:8px;margin-bottom:10px;background:var(--primary-soft);color:var(--text)"></div>
+    <div style="margin-bottom:10px">
+      <label style="display:block;font-size:12px;margin-bottom:4px">E-mail</label>
+      <input id="resetEmailInput" type="email" placeholder="seu@email.com" style="width:100%">
+    </div>
+    <div id="resetStep2" style="display:none">
+      <div style="margin-bottom:10px">
+        <label style="display:block;font-size:12px;margin-bottom:4px">Código de 6 dígitos</label>
+        <input id="resetCodeInput" type="text" maxlength="6" placeholder="000000" style="width:100%">
+      </div>
+      <div style="margin-bottom:12px">
+        <label style="display:block;font-size:12px;margin-bottom:4px">Nova Senha</label>
+        <input id="resetNewPassInput" type="password" placeholder="Nova senha" style="width:100%">
+      </div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+      <button type="button" class="btn btn-ghost btn-sm" onclick="closeResetPasswordModal()">Cancelar</button>
+      <button type="button" id="btnSendResetCode" class="btn btn-primary btn-sm" onclick="sendPasswordResetCode()">Enviar Código</button>
+      <button type="button" id="btnConfirmResetPass" class="btn btn-primary btn-sm" style="display:none" onclick="confirmPasswordReset()">Salvar Nova Senha</button>
     </div>
   </div>
 </div>
