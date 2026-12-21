@@ -54,21 +54,14 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ ok: false, error: 'Método não permitido.' });
 
   try {
-    let body = req.body;
-    if (typeof body === 'string') {
-      try {
-        body = JSON.parse(body);
-      } catch {
-        return res.status(400).json({ ok: false, error: 'JSON inválido no corpo da requisição.' });
-      }
-    }
+    const body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
     const { to, subject, html, text, overrideSmtp } = body || {};
     if (!to || !subject) {
       return res.status(400).json({ ok: false, error: 'Destinatário (to) e assunto (subject) são obrigatórios.' });
     }
 
     let smtp = overrideSmtp || null;
-    if (!smtp || !smtp.host || !smtp.user || !smtp.pass) {
+    if (!smtp || !smtp.host || !smtp.user) {
       const db = getPool();
       const result = await db.query(
         `SELECT data FROM pulsedp_workspaces WHERE workspace = 'default' LIMIT 1`
@@ -85,19 +78,14 @@ export default async function handler(req, res) {
     }
 
     const port = Number(smtp.port || 587);
-    const secure = port === 465
-      ? true
-      : (port === 587 ? false : (smtp.secure === true || smtp.secure === 'true'));
+    const secure = smtp.secure === true || smtp.secure === 'true' || port === 465;
     const fromEmail = smtp.from || smtp.user;
 
     const transporter = nodemailer.createTransport({
-      host: String(smtp.host).trim(),
+      host: smtp.host,
       port,
       secure,
-      auth: { user: String(smtp.user).trim(), pass: String(smtp.pass) },
-      connectionTimeout: 10000,
-      greetingTimeout: 10000,
-      socketTimeout: 15000
+      auth: { user: smtp.user, pass: smtp.pass }
     });
 
     await transporter.sendMail({
@@ -110,19 +98,9 @@ export default async function handler(req, res) {
 
     return res.status(200).json({ ok: true, sentTo: to });
   } catch (err) {
-    const code = err && err.code ? err.code : '';
-    const rawMsg = err && err.message ? err.message : 'Erro ao enviar e-mail via SMTP.';
-    let friendly = rawMsg;
-    if (code === 'EAUTH') {
-      friendly = `Falha de autenticação SMTP (${rawMsg}). Para Gmail/Outlook, use uma Senha de App.`;
-    } else if (code === 'ECONNECTION' || code === 'ECONNREFUSED' || code === 'ETIMEDOUT' || code === 'ESOCKET') {
-      friendly = `Não foi possível conectar ao servidor SMTP (${rawMsg}). Verifique Host, Porta e SSL/TLS (587 STARTTLS ou 465 SSL).`;
-    } else if (code === 'ENOTFOUND') {
-      friendly = `Host SMTP não encontrado (${rawMsg}). Verifique o endereço do servidor no /admin.`;
-    }
     return res.status(500).json({
       ok: false,
-      error: friendly
+      error: err && err.message ? err.message : 'Erro ao enviar e-mail via SMTP.'
     });
   }
 }
