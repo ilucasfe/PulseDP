@@ -3109,6 +3109,10 @@ function safeParse(key, fallback) {
   }
 }
 
+let cachedSmtpConfig = null;
+let allFiscalNotes = safeParse('erp_dp_fiscal_notes', []);
+let allAccountingEntries = safeParse('erp_dp_accounting_entries', []);
+
 let offices = safeParse('erp_dp_offices', initOffices);
 if (!Array.isArray(offices) || !offices.length) offices = structuredClone(initOffices);
 
@@ -3447,7 +3451,7 @@ async function pushToVercel(notify = false) {
   if (!ep.url) {
     lastCloudError = ep.reason;
     setCloudStatus('Sem servidor API', 'warn');
-    return;
+    return { ok: false, error: lastCloudError };
   }
 
   if (!isCloudConnectedOnce) {
@@ -3488,6 +3492,7 @@ async function pushToVercel(notify = false) {
     }
     setCloudStatus('Nuvem (Postgres)', 'ok');
     if (notify) alert('Dados salvos no banco em nuvem (PostgreSQL)!');
+    return { ok: true };
   } catch (err) {
     lastCloudError = err && err.name === 'AbortError'
       ? 'Tempo limite excedido ao salvar em /api/state (PostgreSQL)'
@@ -3497,26 +3502,35 @@ async function pushToVercel(notify = false) {
       setCloudStatus('Reconectando...', 'warn');
     }
     scheduleCloudRetry();
+    return { ok: false, error: lastCloudError };
   }
 }
 
 async function saveAll(options = {}) {
-  const { syncCloud = true, notifyCloud = false } = options;
+  const { syncCloud = true, notifyCloud = false, immediate = false } = options;
   saveLocalOnly();
   if (!syncCloud) {
     setCloudStatus('Salvo local', 'warn');
-    return;
+    return { ok: true, localOnly: true };
   }
   hasPendingLocalSave = true;
   clearTimeout(cloudSyncTimer);
+  if (immediate) {
+    try {
+      return await pushToVercel(notifyCloud);
+    } finally {
+      hasPendingLocalSave = false;
+    }
+  }
   return new Promise((resolve) => {
     cloudSyncTimer = setTimeout(async () => {
+      let result = { ok: false, error: 'Erro desconhecido ao salvar' };
       try {
-        await pushToVercel(notifyCloud);
+        result = await pushToVercel(notifyCloud);
       } finally {
         hasPendingLocalSave = false;
       }
-      resolve();
+      resolve(result);
     }, 350);
   });
 }
@@ -6227,39 +6241,126 @@ function handleConfirmEmailAndCreateAccount() {
   saveAll({ syncCloud: true, notifyCloud: false });
 }
 
-function handleLogin(ev) {
+async function refreshAuthDataFromCloud() {
+  const ep = resolveCloudEndpoint();
+  if (!ep.url) return { ok: false, error: ep.reason || 'Sem endpoint API.' };
+  try {
+    const sep = ep.url.includes('?') ? '&' : '?';
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
+    const res = await fetch(`${ep.url}${sep}workspace=${encodeURIComponent(WORKSPACE_ID)}&_t=${Date.now()}`, {
+      cache: 'no-store',
+      signal: controller.signal,
+      headers: { 'x-workspace-id': WORKSPACE_ID }
+    });
+    clearTimeout(timeoutId);
+    const text = await res.text();
+    let json = null;
+    try { json = JSON.parse(text); } catch {}
+    if (!res.ok) {
+      return { ok: false, error: `HTTP ${res.status}${json && json.error ? ' - ' + json.error : ''}` };
+    }
+    if (json && json.ok && json.data && typeof json.data === 'object') {
+      lastCloudError = '';
+      consecutiveCloudErrors = 0;
+      isCloudConnectedOnce = true;
+      if (Array.isArray(json.data.offices) && json.data.offices.length) {
+        offices = json.data.offices;
+        localStorage.setItem('erp_dp_offices', JSON.stringify(offices));
+      }
+      if (Array.isArray(json.data.accessUsers) && json.data.accessUsers.length) {
+        accessUsers = json.data.accessUsers;
+        localStorage.setItem('erp_dp_users', JSON.stringify(accessUsers));
+      }
+      setCloudStatus('Nuvem (Postgres)', 'ok');
+      return { ok: true };
+    }
+    return { ok: false, error: (json && json.error) || 'Resposta inválida do servidor.' };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err && err.name === 'AbortError'
+        ? 'Tempo limite excedido ao consultar o banco PostgreSQL.'
+        : (err && err.message ? err.message : 'Erro de conexão com o servidor.')
+    };
+  }
+}
+
+function resetLoginErrorStyle(err) {
+  if (!err) return;
+  err.style.background = '';
+  err.style.color = '';
+  err.style.borderColor = '';
+}
+
+function showLoginNotice(msg, isError = true, actionHtml = '') {
+  const err = document.getElementById('loginError');
+  if (!err) return;
+  if (isError) {
+    resetLoginErrorStyle(err);
+  } else {
+    err.style.background = 'var(--success-soft)';
+    err.style.color = 'var(--success-text)';
+    err.style.borderColor = 'var(--success-border)';
+  }
+  err.innerHTML = esc(msg) + (actionHtml ? `<div style="margin-top:8px">${actionHtml}</div>` : '');
+  err.classList.add('show');
+}
+
+async function handleLogin(ev) {
   if (ev) ev.preventDefault();
   const eInput = document.getElementById('loginEmail');
   const pInput = document.getElementById('loginPass');
   const err = document.getElementById('loginError');
+  const submitBtn = document.querySelector('#authLoginView button[type="submit"]');
   const emailVal = (eInput?.value || '').trim().toLowerCase();
   const passVal = (pInput?.value || '').trim();
 
-  const matched = accessUsers.find(u =>
-    String(u.email || u.user || '').toLowerCase() === emailVal &&
+  if (!emailVal || !passVal) {
+    showLoginNotice('Informe seu e-mail e senha.', true);
+    return;
+  }
+
+  const findMatch = () => accessUsers.find(u =>
+    String(u.email || u.user || '').trim().toLowerCase() === emailVal &&
     String(u.pass || '') === passVal &&
     offices.some(o => o.id === u.officeId)
   );
-  if (matched) {
-    const targetOffice = offices.find(o => o.id === matched.officeId);
-    if (targetOffice && targetOffice.status === 'LIMITADO') {
-      if (err) {
-        err.textContent = 'O acesso deste escritório está limitado no momento. Fale com o administrador do sistema.';
-        err.classList.add('show');
+
+  let matched = findMatch();
+  if (!matched || matched.emailVerified !== true || (offices.find(o => o.id === matched.officeId)?.status === 'LIMITADO')) {
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Validando...';
+    }
+    try {
+      await refreshAuthDataFromCloud();
+      matched = findMatch();
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Entrar';
       }
-      return;
     }
   }
 
   if (matched) {
-    if (matched.emailVerified !== true) {
-      if (err) {
-        err.textContent = 'Este e-mail ainda não foi validado. Crie ou valide a conta na tela Criar conta.';
-        err.classList.add('show');
-      }
+    const targetOffice = offices.find(o => o.id === matched.officeId);
+    if (targetOffice && targetOffice.status === 'LIMITADO') {
+      showLoginNotice('O acesso deste escritório está limitado no momento. Fale com o administrador do sistema.', true);
       return;
     }
-    const resolvedEmail = String(matched.email || matched.user || '').toLowerCase();
+
+    if (matched.emailVerified !== true) {
+      showLoginNotice(
+        'Este e-mail ainda não foi validado. Valide o código de 6 dígitos enviado por e-mail para liberar o acesso.',
+        true,
+        '<button type="button" class="login-link-btn" style="text-decoration:underline;font-weight:700" onclick="openResetPasswordModal(\'\', \'verify\')">Validar este e-mail agora</button>'
+      );
+      return;
+    }
+
+    const resolvedEmail = String(matched.email || matched.user || '').trim().toLowerCase();
     currentSession = {
       email: resolvedEmail,
       user: resolvedEmail,
@@ -6272,9 +6373,7 @@ function handleLogin(ev) {
     setStoredSession(currentSession);
     if (err) {
       err.classList.remove('show');
-      err.style.background = '';
-      err.style.color = '';
-      err.style.borderColor = '';
+      resetLoginErrorStyle(err);
     }
     syncTenantContext();
     hideLoginScreen();
@@ -6284,10 +6383,7 @@ function handleLogin(ev) {
     }
     pullFromVercel(false, false);
   } else {
-    if (err) {
-      err.textContent = 'E-mail ou senha inválidos.';
-      err.classList.add('show');
-    }
+    showLoginNotice('E-mail ou senha inválidos.', true);
     if (pInput) { pInput.value = ''; pInput.focus(); }
   }
 }
@@ -7070,8 +7166,6 @@ function restoreEsocialCatalog() {
 // MÓDULO FISCAL (IMPORTAÇÃO XML, ESCRITURAÇÃO, APURAÇÃO & EFD SPED)
 // MÓDULO CONTÁBIL (PARTIDAS DOBRADAS, INTEGRAÇÃO FOLHA/FISCAL & NBC TG 1000)
 // =========================================================================
-let allFiscalNotes = safeParse('erp_dp_fiscal_notes', []);
-let allAccountingEntries = safeParse('erp_dp_accounting_entries', []);
 let activeAccReportTab = 'balancete';
 
 const NBC_TG1000_ACCOUNTS = [
@@ -7525,9 +7619,10 @@ document.querySelectorAll('button[data-panel="fiscal"], button[data-panel="accou
 });
 
 
-let cachedSmtpConfig = null;
 let pendingResetEmail = '';
 let pendingResetCode = '';
+let pendingResetExpiresAt = 0;
+let resetModalMode = 'reset';
 
 async function sendSystemEmailViaSmtp(to, subject, text, html) {
   try {
@@ -7536,23 +7631,89 @@ async function sendSystemEmailViaSmtp(to, subject, text, html) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ to, subject, text, html })
     });
-    const json = await res.json();
-    return { ok: !!(res.ok && json && json.ok), error: json && json.error ? json.error : '' };
+    const raw = await res.text();
+    let json = null;
+    try { json = JSON.parse(raw); } catch {}
+    if (!res.ok || !json || !json.ok) {
+      const errMsg = (json && json.error)
+        ? json.error
+        : `HTTP ${res.status}${raw && !raw.startsWith('<') ? ' - ' + raw.slice(0, 140) : ''}`;
+      return { ok: false, error: errMsg };
+    }
+    return { ok: true, error: '' };
   } catch (err) {
-    return { ok: false, error: err && err.message ? err.message : 'Erro de rede' };
+    return { ok: false, error: err && err.message ? err.message : 'Erro de rede ao acessar /api/mail' };
   }
 }
 
-function openResetPasswordModal() {
+function setResetMsg(text, isError = false) {
+  const msg = document.getElementById('resetMsg');
+  if (!msg) return;
+  msg.textContent = text;
+  msg.style.display = 'block';
+  msg.style.background = isError ? 'var(--danger-soft)' : 'var(--success-soft)';
+  msg.style.color = isError ? 'var(--danger-text)' : 'var(--success-text)';
+  msg.style.border = isError ? '1px solid #fecaca' : '1px solid var(--success-border)';
+}
+
+function openResetPasswordModal(prefillEmail = '', mode = 'reset') {
   pendingResetEmail = '';
   pendingResetCode = '';
+  pendingResetExpiresAt = 0;
+  resetModalMode = mode === 'verify' ? 'verify' : 'reset';
+
   const m = document.getElementById('resetPasswordModal');
   if (m) m.style.display = 'flex';
+
+  const titleEl = document.getElementById('resetModalTitle');
+  const descEl = document.getElementById('resetModalDesc');
+  const newPassWrap = document.getElementById('resetNewPassWrap');
+  const confirmBtn = document.getElementById('btnConfirmResetPass');
+  const sendBtn = document.getElementById('btnSendResetCode');
+  const resendBtn = document.getElementById('btnResendResetCode');
+  const step2 = document.getElementById('resetStep2');
   const msg = document.getElementById('resetMsg');
+  const emailInp = document.getElementById('resetEmailInput');
+  const codeInp = document.getElementById('resetCodeInput');
+  const passInp = document.getElementById('resetNewPassInput');
+
+  if (resetModalMode === 'verify') {
+    if (titleEl) titleEl.textContent = 'Validar E-mail da Conta';
+    if (descEl) descEl.textContent = 'Confirme seu e-mail cadastrado para receber o código de 6 dígitos e liberar o login.';
+    if (newPassWrap) newPassWrap.style.display = 'none';
+    if (confirmBtn) confirmBtn.textContent = 'Validar E-mail';
+  } else {
+    if (titleEl) titleEl.textContent = 'Redefinir Senha de Acesso';
+    if (descEl) descEl.textContent = 'Informe seu e-mail cadastrado para receber o código de 6 dígitos e criar uma nova senha.';
+    if (newPassWrap) newPassWrap.style.display = 'block';
+    if (confirmBtn) confirmBtn.textContent = 'Salvar Nova Senha';
+  }
+
   if (msg) msg.style.display = 'none';
-  if (document.getElementById('resetStep2')) document.getElementById('resetStep2').style.display = 'none';
-  if (document.getElementById('btnSendResetCode')) document.getElementById('btnSendResetCode').style.display = 'inline-flex';
-  if (document.getElementById('btnConfirmResetPass')) document.getElementById('btnConfirmResetPass').style.display = 'none';
+  if (step2) step2.style.display = 'none';
+  if (sendBtn) {
+    sendBtn.style.display = 'inline-flex';
+    sendBtn.disabled = false;
+    sendBtn.textContent = 'Enviar Código';
+  }
+  if (resendBtn) {
+    resendBtn.style.display = 'none';
+    resendBtn.disabled = false;
+    resendBtn.textContent = 'Reenviar Código';
+  }
+  if (confirmBtn) {
+    confirmBtn.style.display = 'none';
+    confirmBtn.disabled = false;
+  }
+
+  const fallbackEmail = (document.getElementById('loginEmail')?.value || '').trim().toLowerCase();
+  if (emailInp) {
+    emailInp.value = (prefillEmail || fallbackEmail || '').trim().toLowerCase();
+    emailInp.disabled = false;
+    setTimeout(() => emailInp.focus(), 40);
+  }
+  if (codeInp) codeInp.value = '';
+  if (passInp) passInp.value = '';
 }
 
 function closeResetPasswordModal() {
@@ -7560,58 +7721,158 @@ function closeResetPasswordModal() {
   if (m) m.style.display = 'none';
 }
 
-async function sendPasswordResetCode() {
-  const email = (document.getElementById('resetEmailInput')?.value || '').trim().toLowerCase();
-  const msg = document.getElementById('resetMsg');
-  if (!email) { alert('Informe seu e-mail.'); return; }
-  const userObj = Array.isArray(accessUsers)
-    ? accessUsers.find(u => String(u.email || u.user || '').toLowerCase() === email)
-    : null;
-  if (!userObj) {
-    if (msg) { msg.textContent = 'E-mail não encontrado na base de usuários.'; msg.style.display = 'block'; }
+async function sendPasswordResetCode(isResend = false) {
+  const emailInp = document.getElementById('resetEmailInput');
+  const sendBtn = document.getElementById('btnSendResetCode');
+  const resendBtn = document.getElementById('btnResendResetCode');
+  const activeBtn = isResend ? resendBtn : sendBtn;
+  const email = (emailInp?.value || pendingResetEmail || '').trim().toLowerCase();
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+  if (!emailRegex.test(email)) {
+    setResetMsg('Informe um e-mail válido.', true);
+    emailInp?.focus();
     return;
   }
-  const code = String(Math.floor(100000 + Math.random() * 900000));
-  pendingResetEmail = email;
-  pendingResetCode = code;
 
-  const sent = await sendSystemEmailViaSmtp(
-    email,
-    'Código de Redefinição de Senha — PulseDP',
-    `Seu código para redefinir sua senha no PulseDP é: ${code}`,
-    `<p>Olá,</p><p>Seu código de verificação para redefinir sua senha no <b>PulseDP</b> é:</p><h2 style="letter-spacing:4px">${code}</h2>`
-  );
+  if (activeBtn) {
+    activeBtn.disabled = true;
+    activeBtn.textContent = 'Enviando...';
+  }
 
-  if (document.getElementById('resetStep2')) document.getElementById('resetStep2').style.display = 'block';
-  if (document.getElementById('btnSendResetCode')) document.getElementById('btnSendResetCode').style.display = 'none';
-  if (document.getElementById('btnConfirmResetPass')) document.getElementById('btnConfirmResetPass').style.display = 'inline-flex';
+  try {
+    setResetMsg('Consultando conta no servidor...', false);
+    await refreshAuthDataFromCloud();
 
-  if (msg) {
-    msg.style.display = 'block';
-    msg.textContent = sent.ok
-      ? `Código enviado para ${email}! Verifique sua caixa de entrada.`
-      : `SMTP não enviou (${sent.error || 'configure no /admin'}).`;
+    const userObj = Array.isArray(accessUsers)
+      ? accessUsers.find(u => String(u.email || u.user || '').trim().toLowerCase() === email)
+      : null;
+    if (!userObj) {
+      setResetMsg('E-mail não encontrado na base de usuários.', true);
+      return;
+    }
+
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    const isVerify = resetModalMode === 'verify';
+    const subject = isVerify
+      ? 'Código de Validação de E-mail — PulseDP'
+      : 'Código de Redefinição de Senha — PulseDP';
+    const textBody = isVerify
+      ? `Seu código para validar seu e-mail no PulseDP é: ${code}. Este código expira em 10 minutos.`
+      : `Seu código para redefinir sua senha no PulseDP é: ${code}. Este código expira em 10 minutos.`;
+    const htmlBody = isVerify
+      ? `<p>Olá,</p><p>Seu código de verificação para ativar seu e-mail no <b>PulseDP</b> é:</p><h2 style="letter-spacing:4px">${code}</h2><p>Este código expira em 10 minutos.</p>`
+      : `<p>Olá,</p><p>Seu código de verificação para redefinir sua senha no <b>PulseDP</b> é:</p><h2 style="letter-spacing:4px">${code}</h2><p>Este código expira em 10 minutos.</p>`;
+
+    setResetMsg(`Enviando código para ${email}...`, false);
+    const sent = await sendSystemEmailViaSmtp(email, subject, textBody, htmlBody);
+
+    if (!sent.ok) {
+      setResetMsg(`Falha ao enviar e-mail via SMTP: ${sent.error || 'verifique a configuração SMTP no /admin'}.`, true);
+      return;
+    }
+
+    pendingResetEmail = email;
+    pendingResetCode = code;
+    pendingResetExpiresAt = Date.now() + 10 * 60 * 1000;
+
+    if (emailInp) emailInp.disabled = true;
+    if (document.getElementById('resetStep2')) document.getElementById('resetStep2').style.display = 'block';
+    if (sendBtn) sendBtn.style.display = 'none';
+    if (resendBtn) resendBtn.style.display = 'inline-flex';
+    if (document.getElementById('btnConfirmResetPass')) document.getElementById('btnConfirmResetPass').style.display = 'inline-flex';
+    setResetMsg(`Código enviado para ${email}! Verifique sua caixa de entrada e spam.`, false);
+    setTimeout(() => document.getElementById('resetCodeInput')?.focus(), 40);
+  } finally {
+    if (sendBtn) {
+      sendBtn.disabled = false;
+      sendBtn.textContent = 'Enviar Código';
+    }
+    if (resendBtn) {
+      resendBtn.disabled = false;
+      resendBtn.textContent = 'Reenviar Código';
+    }
   }
 }
 
 async function confirmPasswordReset() {
   const code = (document.getElementById('resetCodeInput')?.value || '').trim();
   const newPass = (document.getElementById('resetNewPassInput')?.value || '').trim();
-  const msg = document.getElementById('resetMsg');
+  const confirmBtn = document.getElementById('btnConfirmResetPass');
+  const isVerify = resetModalMode === 'verify';
+
+  if (!pendingResetEmail || !pendingResetCode) {
+    setResetMsg('Solicite o envio do código primeiro.', true);
+    return;
+  }
+  if (Date.now() > pendingResetExpiresAt) {
+    pendingResetCode = '';
+    setResetMsg('O código expirou. Clique em "Reenviar Código" para gerar um novo.', true);
+    return;
+  }
   if (!code || code !== pendingResetCode) {
-    if (msg) { msg.textContent = 'Código de verificação inválido.'; msg.style.display = 'block'; }
+    setResetMsg('Código de verificação inválido. Confira os 6 dígitos e tente novamente.', true);
+    document.getElementById('resetCodeInput')?.focus();
     return;
   }
-  if (!newPass || newPass.length < 4) {
-    if (msg) { msg.textContent = 'Informe uma nova senha com pelo menos 4 caracteres.'; msg.style.display = 'block'; }
+  if (!isVerify && (!newPass || newPass.length < 4)) {
+    setResetMsg('Informe uma nova senha com pelo menos 4 caracteres.', true);
+    document.getElementById('resetNewPassInput')?.focus();
     return;
   }
-  const idx = accessUsers.findIndex(u => String(u.email || u.user || '').toLowerCase() === pendingResetEmail);
-  if (idx === -1) return;
-  accessUsers[idx].pass = newPass;
-  await saveAll({ syncCloud: true, notifyCloud: false });
-  closeResetPasswordModal();
-  alert('Senha redefinida com sucesso! Você já pode entrar com a nova senha.');
+
+  if (confirmBtn) {
+    confirmBtn.disabled = true;
+    confirmBtn.textContent = 'Salvando...';
+  }
+  try {
+    let idx = accessUsers.findIndex(u => String(u.email || u.user || '').trim().toLowerCase() === pendingResetEmail);
+    if (idx === -1) {
+      await refreshAuthDataFromCloud();
+      idx = accessUsers.findIndex(u => String(u.email || u.user || '').trim().toLowerCase() === pendingResetEmail);
+    }
+    if (idx === -1) {
+      setResetMsg('Usuário não encontrado no banco de dados.', true);
+      return;
+    }
+
+    const prevPass = accessUsers[idx].pass;
+    const prevVerified = accessUsers[idx].emailVerified;
+    if (!isVerify) accessUsers[idx].pass = newPass;
+    accessUsers[idx].emailVerified = true;
+
+    const saveRes = await saveAll({ syncCloud: true, notifyCloud: false, immediate: true });
+    if (saveRes && saveRes.ok === false) {
+      accessUsers[idx].pass = prevPass;
+      accessUsers[idx].emailVerified = prevVerified;
+      saveLocalOnly();
+      setResetMsg(`Erro ao salvar no PostgreSQL: ${saveRes.error || 'tente novamente em instantes'}.`, true);
+      return;
+    }
+
+    const targetEmail = pendingResetEmail;
+    pendingResetEmail = '';
+    pendingResetCode = '';
+    pendingResetExpiresAt = 0;
+
+    const loginEmailEl = document.getElementById('loginEmail');
+    const loginPassEl = document.getElementById('loginPass');
+    if (loginEmailEl) loginEmailEl.value = targetEmail;
+    if (loginPassEl && !isVerify) loginPassEl.value = '';
+
+    closeResetPasswordModal();
+    showLoginNotice(
+      isVerify
+        ? 'E-mail validado com sucesso! Agora você pode entrar com sua senha.'
+        : 'Senha redefinida com sucesso! Você já pode entrar com a nova senha.',
+      false
+    );
+  } finally {
+    if (confirmBtn) {
+      confirmBtn.disabled = false;
+      confirmBtn.textContent = isVerify ? 'Validar E-mail' : 'Salvar Nova Senha';
+    }
+  }
 }
 
 </script>
@@ -7637,26 +7898,27 @@ async function confirmPasswordReset() {
 
 <div id="resetPasswordModal" style="display:none;position:fixed;inset:0;z-index:9998;background:rgba(15,23,42,.65);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px">
   <div style="max-width:410px;width:100%;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:14px;padding:24px;box-shadow:0 20px 50px rgba(0,0,0,.35)">
-    <h3 style="margin:0 0 6px 0;font-size:18px">Redefinir Senha de Acesso</h3>
-    <p style="margin:0 0 14px 0;font-size:13px;color:var(--text-muted)">Informe seu e-mail cadastrado para receber o código de 6 dígitos e criar uma nova senha.</p>
+    <h3 id="resetModalTitle" style="margin:0 0 6px 0;font-size:18px">Redefinir Senha de Acesso</h3>
+    <p id="resetModalDesc" style="margin:0 0 14px 0;font-size:13px;color:var(--text-muted)">Informe seu e-mail cadastrado para receber o código de 6 dígitos e criar uma nova senha.</p>
     <div id="resetMsg" style="display:none;font-size:12.5px;padding:8px 10px;border-radius:8px;margin-bottom:10px;background:var(--primary-soft);color:var(--text)"></div>
     <div style="margin-bottom:10px">
       <label style="display:block;font-size:12px;margin-bottom:4px">E-mail</label>
-      <input id="resetEmailInput" type="email" placeholder="seu@email.com" style="width:100%">
+      <input id="resetEmailInput" type="email" placeholder="seu@email.com" style="width:100%" onkeydown="if(event.key==='Enter'){event.preventDefault();sendPasswordResetCode(false);}">
     </div>
     <div id="resetStep2" style="display:none">
       <div style="margin-bottom:10px">
         <label style="display:block;font-size:12px;margin-bottom:4px">Código de 6 dígitos</label>
-        <input id="resetCodeInput" type="text" maxlength="6" placeholder="000000" style="width:100%">
+        <input id="resetCodeInput" type="text" maxlength="6" inputmode="numeric" placeholder="000000" style="width:100%" onkeydown="if(event.key==='Enter'){event.preventDefault();confirmPasswordReset();}">
       </div>
-      <div style="margin-bottom:12px">
+      <div id="resetNewPassWrap" style="margin-bottom:12px">
         <label style="display:block;font-size:12px;margin-bottom:4px">Nova Senha</label>
-        <input id="resetNewPassInput" type="password" placeholder="Nova senha" style="width:100%">
+        <input id="resetNewPassInput" type="password" autocomplete="new-password" placeholder="Nova senha (mínimo 4 caracteres)" style="width:100%" onkeydown="if(event.key==='Enter'){event.preventDefault();confirmPasswordReset();}">
       </div>
     </div>
-    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px">
+    <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:14px">
       <button type="button" class="btn btn-ghost btn-sm" onclick="closeResetPasswordModal()">Cancelar</button>
-      <button type="button" id="btnSendResetCode" class="btn btn-primary btn-sm" onclick="sendPasswordResetCode()">Enviar Código</button>
+      <button type="button" id="btnResendResetCode" class="btn btn-ghost btn-sm" style="display:none" onclick="sendPasswordResetCode(true)">Reenviar Código</button>
+      <button type="button" id="btnSendResetCode" class="btn btn-primary btn-sm" onclick="sendPasswordResetCode(false)">Enviar Código</button>
       <button type="button" id="btnConfirmResetPass" class="btn btn-primary btn-sm" style="display:none" onclick="confirmPasswordReset()">Salvar Nova Senha</button>
     </div>
   </div>

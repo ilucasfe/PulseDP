@@ -259,6 +259,8 @@ function showAdminDashboard() {
 }
 
 let loadedWorkspaceRows = [];
+let smtpFormDirty = false;
+let smtpFormInitialized = false;
 
 function mergeWorkspaceSnapshots(rows) {
   const byOfficeId = new Map();
@@ -316,7 +318,13 @@ async function refreshFromCloud(showToast = false) {
       });
       setDbPill('Banco: Nuvem (Postgres)', 'ok');
       renderAdminDashboard();
-      fillSmtpFormFromCloud();
+      if (!smtpFormInitialized || showToast || !smtpFormDirty) {
+        const activeEl = document.activeElement;
+        const isEditingSmtp = activeEl && /^smtp(Host|Port|Secure|User|Pass|From|TestTo)$/.test(activeEl.id || '');
+        if (showToast || (!isEditingSmtp && !smtpFormDirty)) {
+          fillSmtpFormFromCloud();
+        }
+      }
       if (showToast) alert('Dados atualizados do PostgreSQL.');
     }
   } catch {
@@ -477,12 +485,28 @@ function fillSmtpFormFromCloud() {
     badge.textContent = 'Não configurado';
     badge.className = 'badge warn';
   }
+  smtpFormInitialized = true;
 }
+
+['smtpHost', 'smtpPort', 'smtpSecure', 'smtpUser', 'smtpPass', 'smtpFrom'].forEach(id => {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.addEventListener('input', () => {
+    smtpFormDirty = true;
+    if (id === 'smtpPort') {
+      const portVal = Number(el.value || 0);
+      const secEl = document.getElementById('smtpSecure');
+      if (secEl && portVal === 465) secEl.value = 'true';
+      if (secEl && portVal === 587) secEl.value = 'false';
+    }
+  });
+  el.addEventListener('change', () => { smtpFormDirty = true; });
+});
 
 async function saveAdminSmtp() {
   const host = (document.getElementById('smtpHost')?.value || '').trim();
   const port = Number(document.getElementById('smtpPort')?.value || 587);
-  const secure = document.getElementById('smtpSecure')?.value === 'true';
+  const secure = port === 465 ? true : (port === 587 ? false : document.getElementById('smtpSecure')?.value === 'true');
   const user = (document.getElementById('smtpUser')?.value || '').trim();
   const pass = (document.getElementById('smtpPass')?.value || '').trim();
   const from = (document.getElementById('smtpFrom')?.value || '').trim() || user;
@@ -490,22 +514,36 @@ async function saveAdminSmtp() {
     alert('Preencha Host SMTP, Usuário e Senha.');
     return;
   }
-  cloudData.smtpConfig = { host, port, secure, user, pass, from };
+  const smtpConfig = { host, port, secure, user, pass, from };
   setDbPill('Banco: Salvando SMTP...', 'warn');
   try {
+    // Atualiza apenas smtpConfig dentro do workspace 'default' sem misturar dados de outros workspaces
+    const curRes = await fetch(`/api/state?workspace=${encodeURIComponent(WORKSPACE_ID)}&_t=${Date.now()}`, {
+      cache: 'no-store',
+      headers: { 'x-workspace-id': WORKSPACE_ID }
+    });
+    const curJson = curRes.ok ? await curRes.json() : null;
+    const baseDefault = (curJson && curJson.ok && curJson.data && typeof curJson.data === 'object')
+      ? structuredClone(curJson.data)
+      : {};
+    baseDefault.smtpConfig = smtpConfig;
+
     const res = await fetch(`/api/state?workspace=${encodeURIComponent(WORKSPACE_ID)}`, {
       method: 'POST',
       cache: 'no-store',
       headers: { 'Content-Type': 'application/json', 'x-workspace-id': WORKSPACE_ID },
-      body: JSON.stringify({ data: cloudData })
+      body: JSON.stringify({ data: baseDefault })
     });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const json = await res.json();
     if (json && json.ok === false) throw new Error(json.error || 'Erro ao salvar');
+    cloudData.smtpConfig = smtpConfig;
+    smtpFormDirty = false;
     setDbPill('Banco: Nuvem (Postgres)', 'ok');
     fillSmtpFormFromCloud();
     alert('Configuração SMTP salva no PostgreSQL com sucesso!');
   } catch (err) {
+    setDbPill('Banco: Erro SMTP', 'warn');
     alert('Erro ao salvar SMTP: ' + (err.message || err));
   }
 }
@@ -513,14 +551,19 @@ async function saveAdminSmtp() {
 async function testAdminSmtp() {
   const to = (document.getElementById('smtpTestTo')?.value || '').trim();
   if (!to) { alert('Informe um e-mail destinatário para o teste.'); return; }
+  const port = Number(document.getElementById('smtpPort')?.value || 587);
   const overrideSmtp = {
     host: (document.getElementById('smtpHost')?.value || '').trim(),
-    port: Number(document.getElementById('smtpPort')?.value || 587),
-    secure: document.getElementById('smtpSecure')?.value === 'true',
+    port,
+    secure: port === 465 ? true : (port === 587 ? false : document.getElementById('smtpSecure')?.value === 'true'),
     user: (document.getElementById('smtpUser')?.value || '').trim(),
     pass: (document.getElementById('smtpPass')?.value || '').trim(),
     from: (document.getElementById('smtpFrom')?.value || '').trim()
   };
+  if (!overrideSmtp.host || !overrideSmtp.user || !overrideSmtp.pass) {
+    alert('Preencha Host SMTP, Usuário e Senha antes de testar.');
+    return;
+  }
   try {
     const res = await fetch('/api/mail', {
       method: 'POST',
@@ -532,8 +575,12 @@ async function testAdminSmtp() {
         overrideSmtp
       })
     });
-    const json = await res.json();
-    if (!res.ok || !json.ok) throw new Error(json.error || ('HTTP ' + res.status));
+    const raw = await res.text();
+    let json = null;
+    try { json = JSON.parse(raw); } catch {}
+    if (!res.ok || !json || !json.ok) {
+      throw new Error((json && json.error) || ('HTTP ' + res.status));
+    }
     alert('E-mail de teste enviado com sucesso para ' + to + '!');
   } catch (err) {
     alert('Falha no envio SMTP: ' + (err.message || err));
