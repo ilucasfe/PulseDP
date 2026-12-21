@@ -1035,6 +1035,7 @@ body:not(.auth-locked) .app{display:grid}
         <div class="nav-section">Fiscal & Contábil</div>
     <button data-panel="fiscal"><span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/><line x1="8" y1="9" x2="10" y2="9"/></svg></span>Módulo Fiscal (EFD)</button>
     <button data-panel="accounting"><span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="9" y1="7" x2="15" y2="7"/><line x1="9" y1="11" x2="15" y2="11"/></svg></span>Contábil (NBC TG 1000)</button>
+          <button data-panel="accounting-reports"><span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg></span>Relatórios Contábeis</button>
 
     <div class="nav-section">Cadastros & Estrutura</div>
     <button data-panel="offices"><span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01"/><path d="M9 12v.01"/><path d="M9 15v.01"/><path d="M9 18v.01"/></svg></span>Escritórios & Acessos</button>
@@ -2654,118 +2655,250 @@ body:not(.auth-locked) .app{display:grid}
 
       <!-- MÓDULO FISCAL: IMPORTAÇÃO, ESCRITURAÇÃO, APURAÇÃO (SIMPLES/PRESUMIDO/REAL) E EFD SPED -->
       <section id="fiscal" class="panel">
-        <div class="page-head">
-          <div>
-            <h1>Módulo Fiscal — Escrituração, Apuração &amp; SPED EFD</h1>
-            <p>Importe notas fiscais (XML NF-e/NFC-e/NFS-e ou lançamento manual), escriture entradas/saídas, apure impostos no Simples Nacional, Lucro Presumido ou Lucro Real e gere arquivos EFD.</p>
-          </div>
-          <div class="actions-bar">
-            <button type="button" class="btn btn-ghost" onclick="exportFiscalEFD('icms')">⬇ Gerar EFD ICMS/IPI (.txt)</button>
-            <button type="button" class="btn btn-ghost" onclick="exportFiscalEFD('contrib')">⬇ Gerar EFD Contribuições (.txt)</button>
-            <button type="button" class="btn btn-primary" onclick="integrateFiscalToAccounting()">⇄ Integrar Fiscal ao Contábil</button>
-          </div>
-        </div>
 
-        <div class="grid-3" style="margin-bottom:14px">
-          <div class="card" style="padding:14px">
-            <div style="font-size:12px;color:var(--text-muted)">Entradas no Período</div>
-            <div id="fisTotEntradas" style="font-size:20px;font-weight:700;margin-top:4px">R$ 0,00</div>
-          </div>
-          <div class="card" style="padding:14px">
-            <div style="font-size:12px;color:var(--text-muted)">Saídas / Faturamento</div>
-            <div id="fisTotSaidas" style="font-size:20px;font-weight:700;margin-top:4px">R$ 0,00</div>
-          </div>
-          <div class="card" style="padding:14px">
-            <div style="font-size:12px;color:var(--text-muted)">Total de Impostos Apurados</div>
-            <div id="fisTotImpostos" style="font-size:20px;font-weight:700;color:var(--primary);margin-top:4px">R$ 0,00</div>
-          </div>
-        </div>
+<script>
+window.setFiscalView = window.setFiscalView || function(view){
+  var g = document.getElementById('fisViewGerenciar');
+  var i = document.getElementById('fisViewIncluir');
+  var a = document.getElementById('fisViewApuracao');
+  if(g) g.style.display = (view === 'gerenciar') ? '' : 'none';
+  if(i) i.style.display = (view === 'incluir') ? '' : 'none';
+  if(a) a.style.display = (view === 'apuracao') ? '' : 'none';
+  var bG = document.getElementById('fisBtnGerenciar');
+  var bI = document.getElementById('fisBtnIncluir');
+  var bA = document.getElementById('fisBtnApuracao');
+  if(bG) bG.className = 'btn btn-sm ' + (view === 'gerenciar' ? 'btn-primary' : 'btn-ghost');
+  if(bI) bI.className = 'btn btn-sm ' + (view === 'incluir' ? 'btn-primary' : 'btn-ghost');
+  if(bA) bA.className = 'btn btn-sm ' + (view === 'apuracao' ? 'btn-primary' : 'btn-ghost');
+};
+window.setFiscalModeloTab = window.setFiscalModeloTab || function(tab){
+  window._fisTab = tab || 'TODAS';
+  document.querySelectorAll('#fisModeloTabs [data-ftab]').forEach(function(btn){
+    var active = btn.getAttribute('data-ftab') === window._fisTab;
+    btn.className = 'btn btn-sm ' + (active ? 'btn-primary' : 'btn-ghost');
+  });
+  if(typeof window.renderFiscalModule === 'function') window.renderFiscalModule();
+};
+window.toggleFiscalNoteItems = window.toggleFiscalNoteItems || function(id){
+  var el = document.getElementById(id);
+  if(el) el.style.display = (el.style.display === 'none') ? '' : 'none';
+};
+window.syncFiscalModeloByTipo = window.syncFiscalModeloByTipo || function(){
+  var t = document.getElementById('fisTipo');
+  var m = document.getElementById('fisModelo');
+  if(!t || !m) return;
+  if(t.value === 'CTE') m.value = '57';
+  else if(t.value === 'NFSE_TOMADO' || t.value === 'NFSE_PRESTADO') m.value = 'NFSE';
+  else if(m.value === '57' || m.value === 'NFSE') m.value = '55';
+};
+window.exportFiscalResumoCSV = window.exportFiscalResumoCSV || function(){
+  var box = document.getElementById('fisNotasContainer');
+  if(!box) return;
+  var lines = ['Modelo;Tipo;Numero;Participante;Valor;ICMS_ISS;PIS;COFINS'];
+  box.querySelectorAll('tbody tr').forEach(function(tr){
+    if(tr.style.display === 'none') return;
+    var cols = Array.prototype.map.call(tr.querySelectorAll('td'), function(td){
+      return '"' + td.textContent.trim().replace(/"/g, '""') + '"';
+    });
+    if(cols.length) lines.push(cols.join(';'));
+  });
+  var blob = new Blob([lines.join('\n')], {type:'text/csv;charset=utf-8;'});
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'fiscal-notas-' + (window._fisTab || 'todas').toLowerCase() + '.csv';
+  a.click();
+};
+</script>
 
-        <div class="card" style="margin-bottom:14px">
-          <div class="card-header">
-            <h3 class="card-title">1. Importar XML ou Lançar Nota Fiscal</h3>
-            <div class="actions-bar">
-              <label class="btn btn-ghost btn-sm" style="cursor:pointer;margin:0">
-                📂 Importar XML (NF-e/NFC-e/NFS-e)
-                <input type="file" id="fisXmlInput" accept=".xml" multiple style="display:none" onchange="handleFiscalXmlImport(event)">
-              </label>
-            </div>
-          </div>
-          <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
-            <div><label>Competência</label><input type="month" id="fisComp" value="2026-12" onchange="renderFiscalModule()"></div>
-            <div><label>Tipo de Operação</label>
-              <select id="fisTipo"><option value="SAIDA">Saída (Venda/Serviço)</option><option value="ENTRADA">Entrada (Compra/Custo)</option></select>
-            </div>
-            <div><label>Modelo</label>
-              <select id="fisModelo"><option value="55">55 - NF-e</option><option value="65">65 - NFC-e</option><option value="SE">NFS-e</option></select>
-            </div>
-            <div><label>Número da Nota</label><input type="text" id="fisNumero" placeholder="000123"></div>
-            <div><label>Série</label><input type="text" id="fisSerie" value="1"></div>
-            <div><label>Data Emissão</label><input type="date" id="fisData" value="2026-12-19"></div>
-            <div><label>CNPJ/CPF Participante</label><input type="text" id="fisDocPart" placeholder="00.000.000/0001-00"></div>
-            <div><label>Nome / Razão Social</label><input type="text" id="fisNomePart" placeholder="Cliente ou Fornecedor"></div>
-            <div><label>CFOP</label><input type="text" id="fisCfop" value="5102"></div>
-            <div><label>Valor Total (R$)</label><input type="number" step="0.01" id="fisValor" placeholder="0.00"></div>
-            <div><label>ICMS (R$)</label><input type="number" step="0.01" id="fisIcms" value="0"></div>
-            <div><label>PIS (R$)</label><input type="number" step="0.01" id="fisPis" value="0"></div>
-            <div><label>COFINS (R$)</label><input type="number" step="0.01" id="fisCofins" value="0"></div>
-            <div><label>ISS (R$)</label><input type="number" step="0.01" id="fisIss" value="0"></div>
-            <div><label>Chave de Acesso (44 dígitos)</label><input type="text" id="fisChave" placeholder="Opcional"></div>
-          </div>
-          <div style="margin-top:10px;display:flex;justify-content:flex-end">
-            <button type="button" class="btn btn-primary" onclick="saveFiscalNoteManual()">+ Escriturar Nota Fiscal</button>
-          </div>
-        </div>
-
-        <div class="card" style="margin-bottom:14px">
-          <div class="card-header">
-            <h3 class="card-title">2. Apuração de Impostos por Regime Tributário</h3>
-          </div>
-          <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin-bottom:12px">
+          <div class="page-head">
             <div>
-              <label>Regime Tributário</label>
-              <select id="fisRegime" onchange="renderFiscalModule()">
-                <option value="SIMPLES">Simples Nacional (DAS)</option>
-                <option value="PRESUMIDO">Lucro Presumido</option>
-                <option value="REAL">Lucro Real</option>
-              </select>
+              <h1>Módulo Fiscal — Gerenciamento de Notas &amp; Apuração</h1>
+              <p>Ao abrir, exibe o gerenciamento de notas separado por modelo (Entrada, Saída, CT-e, NFS-e Tomado e Prestado), com inclusão e geração de arquivos/apuração sob demanda.</p>
             </div>
-            <div>
-              <label>Alíquota Efetiva Simples (%) / Anexo</label>
-              <input type="number" step="0.01" id="fisAliqSimples" value="6.00" onchange="renderFiscalModule()">
-            </div>
-            <div>
-              <label>% Presunção IRPJ/CSLL (Presumido)</label>
-              <select id="fisPresuncao" onchange="renderFiscalModule()">
-                <option value="8">Comércio/Indústria (8% IRPJ / 12% CSLL)</option>
-                <option value="32">Serviços (32% IRPJ / 32% CSLL)</option>
-              </select>
+            <div class="actions-bar" style="gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn btn-primary btn-sm" id="fisBtnGerenciar" onclick="setFiscalView('gerenciar')">📋 Gerenciar Notas</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="fisBtnIncluir" onclick="setFiscalView('incluir')">➕ Incluir Nota / XML</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="fisBtnApuracao" onclick="setFiscalView('apuracao')">🧮 Apuração &amp; Arquivos</button>
             </div>
           </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr><th>Tributo / Guia</th><th>Regime</th><th>Base de Cálculo</th><th>Alíquota</th><th>Valor Apurado</th></tr>
-              </thead>
-              <tbody id="fisTaxCalcBody"></tbody>
-            </table>
-          </div>
-        </div>
 
-        <div class="card">
-          <div class="card-header">
-            <h3 class="card-title">3. Livro de Escrituração Fiscal (Entradas &amp; Saídas)</h3>
+          <!-- 1. GERENCIAMENTO DE NOTAS (PADRÃO AO ABRIR) -->
+          <div id="fisViewGerenciar">
+            <div class="card" style="padding:14px;margin-bottom:14px">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+                <div style="display:flex;gap:6px;flex-wrap:wrap" id="fisModeloTabs">
+                  <button type="button" class="btn btn-primary btn-sm" data-ftab="TODAS" onclick="setFiscalModeloTab('TODAS')">Todas</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-ftab="ENTRADA" onclick="setFiscalModeloTab('ENTRADA')">Entrada (NF-e)</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-ftab="SAIDA" onclick="setFiscalModeloTab('SAIDA')">Saída (NF-e/NFC-e)</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-ftab="CTE" onclick="setFiscalModeloTab('CTE')">CT-e</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-ftab="NFSE_TOMADO" onclick="setFiscalModeloTab('NFSE_TOMADO')">NFS-e Tomado</button>
+                  <button type="button" class="btn btn-ghost btn-sm" data-ftab="NFSE_PRESTADO" onclick="setFiscalModeloTab('NFSE_PRESTADO')">NFS-e Prestado</button>
+                </div>
+                <div class="actions-bar" style="gap:6px;flex-wrap:wrap">
+                  <button type="button" class="btn btn-ghost btn-sm" onclick="exportFiscalEFD('icms')">⬇ EFD ICMS/IPI (.txt)</button>
+                  <button type="button" class="btn btn-ghost btn-sm" onclick="exportFiscalEFD('contrib')">⬇ EFD Contribuições (.txt)</button>
+                  <button type="button" class="btn btn-ghost btn-sm" onclick="exportFiscalResumoCSV()">⬇ CSV Notas</button>
+                  <button type="button" class="btn btn-primary btn-sm" onclick="setFiscalView('apuracao')">🧮 Apurar Impostos</button>
+                </div>
+              </div>
+
+              <div class="grid-3" style="margin-bottom:12px">
+                <div class="card" style="padding:12px;margin:0"><div class="muted" style="font-size:12px">Entradas / Tomados</div><div id="fisTotEntradas" style="font-size:20px;font-weight:700;margin-top:4px">R$ 0,00</div></div>
+                <div class="card" style="padding:12px;margin:0"><div class="muted" style="font-size:12px">Saídas / Prestados</div><div id="fisTotSaidas" style="font-size:20px;font-weight:700;margin-top:4px">R$ 0,00</div></div>
+                <div class="card" style="padding:12px;margin:0"><div class="muted" style="font-size:12px">Impostos Estimados</div><div id="fisTotImpostos" style="font-size:20px;font-weight:700;color:var(--primary);margin-top:4px">R$ 0,00</div></div>
+              </div>
+
+              <div class="card-header" style="padding:0 0 8px 0;border:0">
+                <h3 class="card-title" id="fisListaTitulo">Notas do Período — Todas</h3>
+                <div class="actions-bar">
+                  <label class="btn btn-ghost btn-sm" style="cursor:pointer;margin:0">
+                    📂 Importar XML
+                    <input type="file" id="fisXmlInput" accept=".xml" multiple style="display:none" onchange="handleFiscalXmlImport(event)">
+                  </label>
+                  <button type="button" class="btn btn-primary btn-sm" onclick="setFiscalView('incluir')">➕ Incluir Nota</button>
+                </div>
+              </div>
+              <div id="fisNotasContainer"></div>
+            </div>
           </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr><th>Data</th><th>Tipo</th><th>Mod/Nº</th><th>Participante</th><th>CFOP</th><th>Valor Total</th><th>ICMS/ISS</th><th>PIS/COFINS</th><th>Ação</th></tr>
-              </thead>
-              <tbody id="fisNotesBody"></tbody>
-            </table>
+
+          <!-- 2. INCLUSÃO MANUAL / XML -->
+          <div id="fisViewIncluir" style="display:none">
+            <div class="card" style="padding:14px;margin-bottom:14px">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title" style="margin:0">Inclusão de Nota Fiscal (Manual ou XML)</h3>
+                  <div class="actions-bar" style="gap:6px;margin-top:8px">
+                    <button type="button" class="btn btn-primary btn-sm" id="fisTabCabecalho" onclick="setFiscalIncludeTab('cabecalho')">📄 Cabeçalho</button>
+                    <button type="button" class="btn btn-ghost btn-sm" id="fisTabItens" onclick="setFiscalIncludeTab('itens')">📦 Itens da Nota</button>
+                  </div>
+                </div>
+                <button type="button" class="btn btn-ghost btn-sm" onclick="setFiscalView('gerenciar')">← Voltar ao Gerenciamento</button>
+              </div>
+
+              <!-- ABA 1: CABEÇALHO -->
+              <div id="fisIncludeCabecalho">
+                <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
+                  <div><label>Competência</label><input type="month" id="fisComp" value="2026-12" onchange="renderFiscalModule()"></div>
+                  <div>
+                    <label>Tipo de Operação</label>
+                    <select id="fisTipo" onchange="syncFiscalModeloByTipo()">
+                      <option value="ENTRADA">Entrada (NF-e)</option>
+                      <option value="SAIDA">Saída (NF-e/NFC-e)</option>
+                      <option value="CTE">CT-e</option>
+                      <option value="NFSE_TOMADO">NFS-e Tomado</option>
+                      <option value="NFSE_PRESTADO">NFS-e Prestado</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label>Modelo</label>
+                    <select id="fisModelo">
+                      <option value="55">55 - NF-e</option>
+                      <option value="65">65 - NFC-e</option>
+                      <option value="57">57 - CT-e</option>
+                      <option value="NFSE">NFS-e</option>
+                    </select>
+                  </div>
+                  <div><label>Número</label><input type="text" id="fisNumero" placeholder="000001"></div>
+                  <div><label>Chave / Protocolo</label><input type="text" id="fisChave" placeholder="44 dígitos ou código"></div>
+                  <div><label>CNPJ/CPF Participante</label><input type="text" id="fisDoc" placeholder="00.000.000/0001-00"></div>
+                  <div><label>Nome / Razão Social</label><input type="text" id="fisNome" placeholder="Participante"></div>
+                  <div><label>Valor Total (R$)</label><input type="number" step="0.01" id="fisValor" value="0"></div>
+                  <div><label>ICMS / ISS (R$)</label><input type="number" step="0.01" id="fisIcms" value="0"></div>
+                  <div><label>IPI (R$)</label><input type="number" step="0.01" id="fisIpi" value="0"></div>
+                  <div><label>PIS (R$)</label><input type="number" step="0.01" id="fisPis" value="0"></div>
+                  <div><label>COFINS (R$)</label><input type="number" step="0.01" id="fisCofins" value="0"></div>
+                  <div><label>ICMS-ST (R$)</label><input type="number" step="0.01" id="fisIcmsSt" value="0"></div>
+                  <div><label>FCP / FECP (R$)</label><input type="number" step="0.01" id="fisFcp" value="0"></div>
+                  <div><label>II (R$)</label><input type="number" step="0.01" id="fisIi" value="0"></div>
+                  <div><label>ISS Retido (R$)</label><input type="number" step="0.01" id="fisIssRet" value="0"></div>
+                  <div><label>IRRF Retido (R$)</label><input type="number" step="0.01" id="fisIrrf" value="0"></div>
+                  <div><label>CSLL Retida (R$)</label><input type="number" step="0.01" id="fisCsll" value="0"></div>
+                  <div><label>INSS Retido (R$)</label><input type="number" step="0.01" id="fisInssRet" value="0"></div>
+                  <div><label>IBS — Reforma (R$)</label><input type="number" step="0.01" id="fisIbs" value="0"></div>
+                  <div><label>CBS — Reforma (R$)</label><input type="number" step="0.01" id="fisCbs" value="0"></div>
+                  <div><label>IS — Imposto Seletivo (R$)</label><input type="number" step="0.01" id="fisIs" value="0"></div>
+                  <div><label>CST / CSOSN (SPED)</label><input type="text" id="fisCst" placeholder="00 / 102 / 500"></div>
+                  <div><label>Sit. Trib. PIS/COFINS</label><input type="text" id="fisCstPis" placeholder="01 / 50 / 70"></div>
+                </div>
+                <div class="actions-bar" style="margin-top:12px;justify-content:space-between">
+                  <button type="button" class="btn btn-ghost" onclick="setFiscalIncludeTab('itens')">Próximo: Itens da Nota →</button>
+                  <button type="button" class="btn btn-primary" onclick="addFiscalNoteManual()">💾 Salvar e Ir para Gerenciamento</button>
+                </div>
+              </div>
+
+              <!-- ABA 2: ITENS -->
+              <div id="fisIncludeItens" style="display:none">
+                <div class="card" style="padding:12px;background:var(--bg-subtle,rgba(0,0,0,0.02))">
+                  <div class="card-header" style="padding:0 0 8px 0;border:0">
+                    <h4 class="card-title" style="margin:0">Itens da Nota Fiscal</h4>
+                    <div class="actions-bar" style="gap:6px">
+                      <button type="button" class="btn btn-primary btn-sm" onclick="addFiscalDraftItem()">➕ Adicionar Item</button>
+                      <button type="button" class="btn btn-ghost btn-sm" onclick="clearFiscalDraftItems()">Limpar Itens</button>
+                    </div>
+                  </div>
+                  <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr));margin-bottom:8px">
+                    <div><label>Código</label><input type="text" id="fisItCod" placeholder="001"></div>
+                    <div><label>Descrição</label><input type="text" id="fisItDesc" placeholder="Produto ou serviço"></div>
+                    <div><label>NCM/NBS</label><input type="text" id="fisItNcm" placeholder="84713012"></div>
+                    <div><label>CFOP</label><input type="text" id="fisItCfop" placeholder="5102"></div>
+                    <div><label>Qtd</label><input type="number" step="0.01" id="fisItQtd" value="1"></div>
+                    <div><label>Vlr Unit (R$)</label><input type="number" step="0.01" id="fisItVlr" value="0"></div>
+                    <div><label>CST/CSOSN</label><input type="text" id="fisItCst" placeholder="00"></div>
+                    <div><label>ICMS (R$)</label><input type="number" step="0.01" id="fisItIcms" value="0"></div>
+                    <div><label>ICMS-ST (R$)</label><input type="number" step="0.01" id="fisItSt" value="0"></div>
+                    <div><label>IPI (R$)</label><input type="number" step="0.01" id="fisItIpi" value="0"></div>
+                    <div><label>PIS (R$)</label><input type="number" step="0.01" id="fisItPis" value="0"></div>
+                    <div><label>COFINS (R$)</label><input type="number" step="0.01" id="fisItCofins" value="0"></div>
+                    <div><label>ISS (R$)</label><input type="number" step="0.01" id="fisItIss" value="0"></div>
+                    <div><label>IBS (R$)</label><input type="number" step="0.01" id="fisItIbs" value="0"></div>
+                    <div><label>CBS (R$)</label><input type="number" step="0.01" id="fisItCbs" value="0"></div>
+                    <div><label>IS (R$)</label><input type="number" step="0.01" id="fisItIs" value="0"></div>
+                  </div>
+                  <div id="fisDraftItemsBox"></div>
+                </div>
+                <div class="actions-bar" style="margin-top:12px;justify-content:space-between">
+                  <button type="button" class="btn btn-ghost" onclick="setFiscalIncludeTab('cabecalho')">← Voltar ao Cabeçalho</button>
+                  <button type="button" class="btn btn-primary" onclick="addFiscalNoteManual()">💾 Salvar e Ir para Gerenciamento</button>
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
-      </section>
+
+          <!-- 3. APURAÇÃO & ARQUIVOS -->
+          <div id="fisViewApuracao" style="display:none">
+            <div class="card" style="padding:14px;margin-bottom:14px">
+              <div class="card-header">
+                <h3 class="card-title">Apuração por Regime Tributário &amp; Geração de Arquivos</h3>
+                <div class="actions-bar" style="gap:6px;flex-wrap:wrap">
+                  <button type="button" class="btn btn-ghost btn-sm" onclick="exportFiscalEFD('icms')">⬇ Gerar EFD ICMS/IPI (.txt)</button>
+                  <button type="button" class="btn btn-ghost btn-sm" onclick="exportFiscalEFD('contrib')">⬇ Gerar EFD Contribuições (.txt)</button>
+                  <button type="button" class="btn btn-ghost btn-sm" onclick="exportFiscalResumoCSV()">⬇ Gerar Apuração (.csv)</button>
+                  <button type="button" class="btn btn-primary btn-sm" onclick="integrateFiscalToAccounting()">⇄ Integrar ao Contábil</button>
+                </div>
+              </div>
+              <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));margin-bottom:12px">
+                <div>
+                  <label>Regime Tributário</label>
+                  <select id="fisRegime" onchange="renderFiscalModule()">
+                    <option value="SIMPLES">Simples Nacional</option>
+                    <option value="PRESUMIDO" selected>Lucro Presumido</option>
+                    <option value="REAL">Lucro Real</option>
+                  </select>
+                </div>
+                <div>
+                  <label>Presunção Serviços (%)</label>
+                  <select id="fisPresuncao" onchange="renderFiscalModule()">
+                    <option value="32" selected>32% (Serviços)</option>
+                    <option value="16">16% (Hospitalar/Transporte)</option>
+                    <option value="8">8% (Comércio/Indústria)</option>
+                  </select>
+                </div>
+              </div>
+              <div id="fisApuracaoBox"></div>
+            </div>
+          </div>
+        </section>
 
       <!-- MÓDULO CONTÁBIL: LANÇAMENTOS (PARTIDAS DOBRADAS), INTEGRAÇÃO FOLHA/FISCAL & RELATÓRIOS NBC TG 1000 -->
       <section id="accounting" class="panel">
@@ -2780,6 +2913,12 @@ body:not(.auth-locked) .app{display:grid}
             <button type="button" class="btn btn-primary" onclick="printAccountingReport()">🖨 Imprimir Relatórios NBC TG 1000</button>
           </div>
         </div>
+
+        <div class="actions-bar" style="gap:8px;margin-bottom:14px;flex-wrap:wrap">
+          <button type="button" class="btn btn-primary btn-sm" id="accTabLanc" onclick="setAccountingSubTab('lancamentos')">📒 Lançamentos &amp; Integração</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="accTabRel" onclick="setAccountingSubTab('relatorios')">📊 Demonstrativos &amp; Encadernação</button>
+        </div>
+
 
         <div class="card" style="margin-bottom:14px">
           <div class="card-header">
@@ -2812,6 +2951,43 @@ body:not(.auth-locked) .app{display:grid}
           <div id="accReportContainer"></div>
         </div>
       </section>
+      <section id="accounting-reports" class="panel">
+        <div class="page-head">
+          <div>
+            <h1>Relatórios Contábeis &amp; Junta Comercial</h1>
+            <p>Relatórios salvos, Balancete, DRE, Balanço Patrimonial, Livro Diário, impressão/PDF e encadernação para registro na Junta Comercial.</p>
+          </div>
+          <div class="actions-bar" style="gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn btn-ghost btn-sm" onclick="document.querySelector('[data-panel=\'accounting\']')?.click()">← Lançamentos</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="saveCurrentAccReport()">💾 Salvar Relatório Atual</button>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="openJuntaComercialModal()">📘 Encadernação Junta Comercial</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="printAccReportPdf()">🖨 Imprimir / Salvar PDF</button>
+          </div>
+        </div>
+
+        <div class="card" style="padding:14px;margin-bottom:14px">
+          <div class="card-header">
+            <h3 class="card-title">Relatórios Salvos</h3>
+            <span class="badge b-indigo" id="accSavedCountBadge">0 salvos</span>
+          </div>
+          <div id="accSavedReportsList"></div>
+        </div>
+
+        <div class="card" style="padding:14px;margin-bottom:14px">
+          <div class="card-header">
+            <h3 class="card-title">Pré-visualização do Relatório / Encadernação</h3>
+            <div class="actions-bar" style="gap:6px;flex-wrap:wrap">
+              <button type="button" class="btn btn-ghost btn-sm" onclick="setAccPreviewKind('BALANCETE')">Balancete</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="setAccPreviewKind('DRE')">DRE</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="setAccPreviewKind('BP')">Balanço Patrimonial</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="setAccPreviewKind('DIARIO')">Livro Diário</button>
+              <button type="button" class="btn btn-ghost btn-sm" onclick="setAccPreviewKind('JUNTA')">Capa / Termos Junta Comercial</button>
+            </div>
+          </div>
+          <div id="accReportPreviewBox"></div>
+        </div>
+      </section>
+
 
     </main>
   </div>
@@ -7665,6 +7841,981 @@ async function confirmPasswordReset() {
     </div>
   </div>
 </div>
+
+
+<script>
+(function(){
+  var currentView = 'gerenciar';
+  var currentModeloTab = 'TODAS';
+
+  window.setFiscalView = function(view){
+    currentView = view;
+    var g = document.getElementById('fisViewGerenciar');
+    var i = document.getElementById('fisViewIncluir');
+    var a = document.getElementById('fisViewApuracao');
+    if(g) g.style.display = (view === 'gerenciar') ? '' : 'none';
+    if(i) i.style.display = (view === 'incluir') ? '' : 'none';
+    if(a) a.style.display = (view === 'apuracao') ? '' : 'none';
+
+    var bG = document.getElementById('fisBtnGerenciar');
+    var bI = document.getElementById('fisBtnIncluir');
+    var bA = document.getElementById('fisBtnApuracao');
+    if(bG) bG.className = 'btn btn-sm ' + (view === 'gerenciar' ? 'btn-primary' : 'btn-ghost');
+    if(bI) bI.className = 'btn btn-sm ' + (view === 'incluir' ? 'btn-primary' : 'btn-ghost');
+    if(bA) bA.className = 'btn btn-sm ' + (view === 'apuracao' ? 'btn-primary' : 'btn-ghost');
+    if(view === 'gerenciar') filterFiscalTableByModelo();
+  };
+
+  window.syncFiscalModeloByTipo = function(){
+    var t = document.getElementById('fisTipo');
+    var m = document.getElementById('fisModelo');
+    if(!t || !m) return;
+    if(t.value === 'CTE') m.value = '57';
+    else if(t.value === 'NFSE_TOMADO' || t.value === 'NFSE_PRESTADO') m.value = 'NFSE';
+    else if(m.value === '57' || m.value === 'NFSE') m.value = '55';
+  };
+
+  window.setFiscalModeloTab = function(tab){
+    currentModeloTab = tab;
+    document.querySelectorAll('#fisModeloTabs [data-ftab]').forEach(function(btn){
+      var active = btn.getAttribute('data-ftab') === tab;
+      btn.className = 'btn btn-sm ' + (active ? 'btn-primary' : 'btn-ghost');
+    });
+    var titles = {
+      TODAS: 'Notas do Período — Todas',
+      ENTRADA: 'Notas do Período — Entrada (NF-e)',
+      SAIDA: 'Notas do Período — Saída (NF-e / NFC-e)',
+      CTE: 'Notas do Período — CT-e',
+      NFSE_TOMADO: 'Notas do Período — NFS-e Tomado',
+      NFSE_PRESTADO: 'Notas do Período — NFS-e Prestado'
+    };
+    var ttl = document.getElementById('fisListaTitulo');
+    if(ttl) ttl.textContent = titles[tab] || 'Notas do Período';
+    filterFiscalTableByModelo();
+  };
+
+  function classifyRow(text, modeloText){
+    var s = (text + ' ' + modeloText).toUpperCase();
+    if(s.indexOf('CT-E') !== -1 || s.indexOf('CTE') !== -1 || modeloText.trim() === '57') return 'CTE';
+    if(s.indexOf('TOMADO') !== -1 || (s.indexOf('NFS-E') !== -1 && s.indexOf('ENTRADA') !== -1)) return 'NFSE_TOMADO';
+    if(s.indexOf('PRESTADO') !== -1 || (s.indexOf('NFS-E') !== -1 && s.indexOf('SAÍDA') !== -1) || (s.indexOf('NFS-E') !== -1 && s.indexOf('SAIDA') !== -1)) return 'NFSE_PRESTADO';
+    if(s.indexOf('ENTRADA') !== -1) return 'ENTRADA';
+    if(s.indexOf('SAÍDA') !== -1 || s.indexOf('SAIDA') !== -1 || modeloText.trim() === '65') return 'SAIDA';
+    return 'OUTROS';
+  }
+
+  window.filterFiscalTableByModelo = function(){
+    var box = document.getElementById('fisNotasContainer');
+    if(!box) return;
+    var rows = box.querySelectorAll('tbody tr');
+    rows.forEach(function(tr){
+      if(currentModeloTab === 'TODAS'){ tr.style.display = ''; return; }
+      var cells = tr.querySelectorAll('td');
+      var mod = cells[1] ? cells[1].textContent : '';
+      var cat = classifyRow(tr.textContent, mod);
+      tr.style.display = (cat === currentModeloTab) ? '' : 'none';
+    });
+  };
+
+  window.exportFiscalResumoCSV = function(){
+    var box = document.getElementById('fisNotasContainer');
+    if(!box) return;
+    var lines = ['Modelo;Tipo;Numero;Participante;Valor;ICMS_ISS;IPI;PIS;COFINS'];
+    box.querySelectorAll('tbody tr').forEach(function(tr){
+      if(tr.style.display === 'none') return;
+      var cols = Array.prototype.map.call(tr.querySelectorAll('td'), function(td){
+        return '"' + td.textContent.trim().replace(/"/g, '""') + '"';
+      });
+      if(cols.length) lines.push(cols.join(';'));
+    });
+    var blob = new Blob([lines.join('\n')], {type:'text/csv;charset=utf-8;'});
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'fiscal-notas-' + (currentModeloTab || 'TODAS').toLowerCase() + '.csv';
+    a.click();
+  };
+
+  function fmtMoney(v){
+    if(typeof money === 'function') return money(v);
+    return (Number(v)||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+  }
+  function escHtml(s){
+    if(typeof esc === 'function') return esc(s||'');
+    return String(s||'').replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; });
+  }
+  function normalizeTipoNota(n){
+    var t = String(n.tipo || '').toUpperCase();
+    var m = String(n.modelo || '').toUpperCase();
+    if(t === 'CTE' || m === '57') return 'CTE';
+    if(t === 'NFSE_TOMADO' || (m.indexOf('NFSE') !== -1 && (t === 'ENTRADA' || t === 'TOMADO'))) return 'NFSE_TOMADO';
+    if(t === 'NFSE_PRESTADO' || (m.indexOf('NFSE') !== -1 && (t === 'SAIDA' || t === 'PRESTADO'))) return 'NFSE_PRESTADO';
+    if(t === 'ENTRADA') return 'ENTRADA';
+    if(t === 'SAIDA' || m === '65') return 'SAIDA';
+    return t || 'OUTROS';
+  }
+  function renderFiscalNotesAndTax(){
+    var comp = (document.getElementById('fisComp') && document.getElementById('fisComp').value) || '2026-12';
+    var res = (typeof computeFiscalTaxes === 'function')
+      ? computeFiscalTaxes(comp)
+      : { entradas:0, saidas:0, totalTax:0, rows:[], notes:[] };
+
+    var elE = document.getElementById('fisTotEntradas');
+    var elS = document.getElementById('fisTotSaidas');
+    var elI = document.getElementById('fisTotImpostos');
+    if(elE) elE.textContent = fmtMoney(res.entradas);
+    if(elS) elS.textContent = fmtMoney(res.saidas);
+    if(elI) elI.textContent = fmtMoney(res.totalTax);
+
+    var notes = (res.notes || []).filter(function(n){
+      if(currentModeloTab === 'TODAS') return true;
+      return normalizeTipoNota(n) === currentModeloTab;
+    });
+
+    var container = document.getElementById('fisNotasContainer');
+    if(container){
+      if(!notes.length){
+        container.innerHTML = '<div class="table-wrap"><table><thead><tr><th>Data</th><th>Tipo</th><th>Modelo/Nº</th><th>Participante</th><th>CFOP</th><th>Valor</th><th>ICMS/ISS</th><th>PIS/COFINS</th><th>Itens</th></tr></thead><tbody id="fisNotesBody"><tr><td colspan="9" style="text-align:center;color:var(--text-muted);padding:18px">Nenhuma nota encontrada para este filtro/competência.</td></tr></tbody></table></div>';
+      } else {
+        var rowsHtml = notes.map(function(n, i){
+          var cat = normalizeTipoNota(n);
+          var itens = Array.isArray(n.itens) ? n.itens : [];
+          var badgeCls = (cat === 'SAIDA' || cat === 'NFSE_PRESTADO') ? 'b-green' : 'b-indigo';
+          var mainRow = '<tr>' +
+            '<td>' + escHtml(n.data || comp + '-01') + '</td>' +
+            '<td><span class="badge ' + badgeCls + '">' + escHtml(cat) + '</span></td>' +
+            '<td>' + escHtml((n.modelo || '55') + ' / ' + (n.numero || '-')) + '</td>' +
+            '<td><b>' + escHtml(n.nomePart || 'Participante') + '</b><br><small style="color:var(--text-muted)">' + escHtml(n.docPart || '') + '</small></td>' +
+            '<td>' + escHtml(n.cfop || '-') + '</td>' +
+            '<td><b>' + fmtMoney(n.valor) + '</b></td>' +
+            '<td>' + fmtMoney((n.icms || 0) + (n.iss || 0)) + '</td>' +
+            '<td>' + fmtMoney((n.pis || 0) + (n.cofins || 0)) + '</td>' +
+            '<td><button type="button" class="btn btn-ghost btn-sm" onclick="toggleFiscalNoteItems('fisItems_' + i + '')">' + (itens.length ? itens.length + ' item(ns)' : 'Detalhes') + '</button></td>' +
+          '</tr>';
+          var itemsInner = itens.length
+            ? ('<table style="margin:6px 0;background:var(--surface)"><thead><tr><th>#</th><th>Código</th><th>Descrição</th><th>NCM/NBS</th><th>CFOP</th><th>Qtd</th><th>Vlr Unit</th><th>Total</th></tr></thead><tbody>' +
+               itens.map(function(it, idx){
+                 return '<tr><td>' + (idx+1) + '</td><td>' + escHtml(it.codigo||'-') + '</td><td>' + escHtml(it.descricao||'-') + '</td><td>' + escHtml(it.ncm||it.nbs||'-') + '</td><td>' + escHtml(it.cfop||'-') + '</td><td>' + escHtml(it.qtd||1) + '</td><td>' + fmtMoney(it.vlrUnit) + '</td><td><b>' + fmtMoney(it.total) + '</b></td></tr>';
+               }).join('') + '</tbody></table>')
+            : '<div style="padding:8px;color:var(--text-muted);font-size:12px">Nota sem itens detalhados cadastrados (Valor total: ' + fmtMoney(n.valor) + ').</div>';
+          var subRow = '<tr id="fisItems_' + i + '" style="display:none;background:var(--bg-subtle,rgba(0,0,0,0.02))"><td colspan="9">' + itemsInner + '</td></tr>';
+          return mainRow + subRow;
+        }).join('');
+        container.innerHTML = '<div class="table-wrap"><table><thead><tr><th>Data</th><th>Tipo</th><th>Modelo/Nº</th><th>Participante</th><th>CFOP</th><th>Valor</th><th>ICMS/ISS</th><th>PIS/COFINS</th><th>Itens</th></tr></thead><tbody id="fisNotesBody">' + rowsHtml + '</tbody></table></div>';
+      }
+    }
+
+    var apBox = document.getElementById('fisApuracaoBox');
+    if(apBox){
+      var taxRows = (res.rows || []).map(function(r){
+        return '<tr><td><b>' + escHtml(r.name) + '</b></td><td>' + escHtml(r.regime) + '</td><td>' + fmtMoney(r.base) + '</td><td>' + escHtml(r.rate) + '</td><td><b>' + fmtMoney(r.val) + '</b></td></tr>';
+      }).join('');
+      apBox.innerHTML = '<div class="table-wrap"><table><thead><tr><th>Tributo</th><th>Regime</th><th>Base</th><th>Alíquota</th><th>Valor Apurado</th></tr></thead><tbody id="fisTaxCalcBody">' + (taxRows || '<tr><td colspan="5" style="text-align:center;color:var(--text-muted)">Sem base de apuração na competência.</td></tr>') + '</tbody></table></div>';
+    }
+  }
+
+  window.toggleFiscalNoteItems = function(id){
+    var el = document.getElementById(id);
+    if(!el) return;
+    el.style.display = (el.style.display === 'none') ? '' : 'none';
+  };
+
+  window.filterFiscalTableByModelo = function(){
+    renderFiscalNotesAndTax();
+  };
+
+  var origRender = window.renderFiscalModule;
+  window.renderFiscalModule = function(){
+    if(typeof origRender === 'function'){
+      try { origRender.apply(this, arguments); } catch(e){}
+    }
+    renderFiscalNotesAndTax();
+  };
+
+  // Extrai itens de XML NF-e/NFC-e/NFS-e quando importado
+  if(typeof DOMParser !== 'undefined' && typeof handleFiscalXmlImport === 'function'){
+    var origXmlImport = window.handleFiscalXmlImport;
+    window.handleFiscalXmlImport = function(ev){
+      var files = Array.from((ev && ev.target && ev.target.files) || []);
+      if(files.length && typeof allFiscalNotes !== 'undefined'){
+        var comp = (document.getElementById('fisComp') && document.getElementById('fisComp').value) || '2026-12';
+        Promise.all(files.map(function(f){ return f.text(); })).then(function(texts){
+          texts.forEach(function(txt){
+            try {
+              var xml = new DOMParser().parseFromString(txt, 'text/xml');
+              var nNF = (xml.getElementsByTagName('nNF')[0] && xml.getElementsByTagName('nNF')[0].textContent) || '';
+              var dets = Array.from(xml.getElementsByTagName('det') || []);
+              if(!dets.length) return;
+              var itens = dets.map(function(d){
+                var prod = d.getElementsByTagName('prod')[0] || d;
+                var g = function(t){ var el = prod.getElementsByTagName(t)[0]; return el ? el.textContent.trim() : ''; };
+                return {
+                  codigo: g('cProd'),
+                  descricao: g('xProd'),
+                  ncm: g('NCM'),
+                  cfop: g('CFOP'),
+                  qtd: Number(g('qCom') || 1),
+                  vlrUnit: Number(g('vUnCom') || 0),
+                  total: Number(g('vProd') || 0)
+                };
+              });
+              var target = (allFiscalNotes || []).slice().reverse().find(function(n){ return String(n.numero) === String(nNF).trim(); });
+              if(target && (!target.itens || !target.itens.length)) target.itens = itens;
+            } catch(e){}
+          });
+          setTimeout(renderFiscalNotesAndTax, 120);
+        });
+      }
+      if(typeof origXmlImport === 'function') origXmlImport.apply(this, arguments);
+    };
+  }
+
+  document.addEventListener('DOMContentLoaded', function(){
+    setTimeout(renderFiscalNotesAndTax, 200);
+  });
+})();
+</script>
+
+
+<script>
+(function(){
+  function getAllNotesSafe(){
+    var arr = [];
+    try { if (Array.isArray(window.allFiscalNotes)) arr = window.allFiscalNotes.slice(); } catch(e){}
+    if (!arr.length) {
+      try {
+        var raw = localStorage.getItem('erp_dp_fiscal_notes');
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) arr = parsed;
+        }
+      } catch(e){}
+    }
+    return arr;
+  }
+
+  function normTipo(n){
+    var t = String((n && n.tipo) || '').toUpperCase();
+    var m = String((n && n.modelo) || '').toUpperCase();
+    if (t === 'CTE' || m === '57') return 'CTE';
+    if (t === 'NFSE_TOMADO' || (m.indexOf('NFSE') !== -1 && (t === 'ENTRADA' || t === 'TOMADO'))) return 'NFSE_TOMADO';
+    if (t === 'NFSE_PRESTADO' || (m.indexOf('NFSE') !== -1 && (t === 'SAIDA' || t === 'PRESTADO'))) return 'NFSE_PRESTADO';
+    if (t === 'ENTRADA') return 'ENTRADA';
+    if (t === 'SAIDA' || m === '65') return 'SAIDA';
+    return t || 'OUTROS';
+  }
+
+  function fmtM(v){
+    if (typeof window.money === 'function') return window.money(v);
+    return (Number(v) || 0).toLocaleString('pt-BR', { style:'currency', currency:'BRL' });
+  }
+
+  function escS(s){
+    if (typeof window.esc === 'function') return window.esc(s || '');
+    return String(s || '').replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  window.renderFiscalModule = function(){
+    var compInput = document.getElementById('fisComp');
+    var compVal = compInput ? compInput.value : '';
+    var allNotes = getAllNotesSafe();
+
+    // Tenta filtrar pela empresa ativa apenas se houver correspondência; caso contrário exibe todas para não esconder notas
+    var cid = (window.company && window.company.id) ? String(window.company.id) : '';
+    var companyNotes = cid ? allNotes.filter(function(n){ return String(n.companyId || '') === cid; }) : allNotes;
+    var baseNotes = companyNotes.length ? companyNotes : allNotes;
+
+    // Se a competência selecionada não tiver notas, mantém todas visíveis no gerenciamento (com aviso)
+    var compNotes = compVal ? baseNotes.filter(function(n){ return !n.comp || String(n.comp) === String(compVal); }) : baseNotes;
+    var notesForTotals = compNotes.length ? compNotes : baseNotes;
+
+    var entradas = notesForTotals.filter(function(n){ var k = normTipo(n); return k === 'ENTRADA' || k === 'CTE' || k === 'NFSE_TOMADO'; })
+      .reduce(function(s,n){ return s + (Number(n.valor) || 0); }, 0);
+    var saidas = notesForTotals.filter(function(n){ var k = normTipo(n); return k === 'SAIDA' || k === 'NFSE_PRESTADO'; })
+      .reduce(function(s,n){ return s + (Number(n.valor) || 0); }, 0);
+    var impostos = notesForTotals.reduce(function(s,n){
+      return s + (Number(n.icms)||0) + (Number(n.iss)||0) + (Number(n.ipi)||0) + (Number(n.pis)||0) + (Number(n.cofins)||0);
+    }, 0);
+
+    var elE = document.getElementById('fisTotEntradas');
+    var elS = document.getElementById('fisTotSaidas');
+    var elI = document.getElementById('fisTotImpostos');
+    if (elE) elE.textContent = fmtM(entradas);
+    if (elS) elS.textContent = fmtM(saidas);
+    if (elI) elI.textContent = fmtM(impostos);
+
+    var tab = window._fisTab || 'TODAS';
+    var filtered = baseNotes.filter(function(n){
+      if (tab === 'TODAS') return true;
+      return normTipo(n) === tab;
+    });
+
+    var container = document.getElementById('fisNotasContainer');
+    if (!container) return;
+
+    if (!filtered.length) {
+      container.innerHTML = '<div style="padding:18px;text-align:center;color:var(--text-muted)">Nenhuma nota encontrada para o filtro <b>' + escS(tab) + '</b>. Use <b>Incluir Nota / XML</b> para lançar.</div>';
+      return;
+    }
+
+    var rows = filtered.map(function(n, idx){
+      var cat = normTipo(n);
+      var itens = Array.isArray(n.itens) ? n.itens : [];
+      var badge = (cat === 'SAIDA' || cat === 'NFSE_PRESTADO') ? 'b-green' : 'b-indigo';
+      var trMain = '<tr>' +
+        '<td>' + escS(n.data || (n.comp ? n.comp + '-01' : '-')) + '</td>' +
+        '<td><span class="badge ' + badge + '">' + escS(cat) + '</span></td>' +
+        '<td>' + escS((n.modelo || '55') + ' / ' + (n.numero || '-')) + '</td>' +
+        '<td><b>' + escS(n.nomePart || n.emitente || 'Participante') + '</b><br><small style="color:var(--text-muted)">' + escS(n.docPart || n.cnpj || '') + '</small></td>' +
+        '<td>' + escS(n.cfop || '-') + '</td>' +
+        '<td><b>' + fmtM(n.valor) + '</b></td>' +
+        '<td>' + fmtM((Number(n.icms)||0) + (Number(n.iss)||0)) + '</td>' +
+        '<td>' + fmtM((Number(n.pis)||0) + (Number(n.cofins)||0)) + '</td>' +
+        '<td style="white-space:nowrap">' +
+          '<button type="button" class="btn btn-ghost btn-sm" onclick="toggleFiscalNoteItems('fisRowItens_' + idx + '')">' + (itens.length ? itens.length + ' item(ns)' : 'Itens') + '</button> ' +
+          (typeof window.deleteFiscalNote === 'function' ? '<button type="button" class="btn btn-ghost btn-sm" onclick="deleteFiscalNote('' + escS(n.id || '') + '')">🗑</button>' : '') +
+        '</td>' +
+      '</tr>';
+
+      var subHtml = itens.length
+        ? '<table style="margin:6px 0;background:var(--surface)"><thead><tr><th>#</th><th>Código</th><th>Descrição</th><th>NCM</th><th>CFOP</th><th>Qtd</th><th>Vlr Unit</th><th>Total</th></tr></thead><tbody>' +
+          itens.map(function(it, k){
+            return '<tr><td>' + (k+1) + '</td><td>' + escS(it.codigo||'-') + '</td><td>' + escS(it.descricao||'-') + '</td><td>' + escS(it.ncm||'-') + '</td><td>' + escS(it.cfop||'-') + '</td><td>' + escS(it.qtd||1) + '</td><td>' + fmtM(it.vlrUnit) + '</td><td><b>' + fmtM(it.total) + '</b></td></tr>';
+          }).join('') + '</tbody></table>'
+        : '<div style="padding:8px;font-size:12px;color:var(--text-muted)">Sem itens discriminados no XML/lançamento. Valor da nota: <b>' + fmtM(n.valor) + '</b>.</div>';
+
+      var trSub = '<tr id="fisRowItens_' + idx + '" style="display:none;background:rgba(0,0,0,0.02)"><td colspan="9">' + subHtml + '</td></tr>';
+      return trMain + trSub;
+    }).join('');
+
+    container.innerHTML = '<div class="table-wrap"><table><thead><tr><th>Data</th><th>Modelo/Tipo</th><th>Mod/Nº</th><th>Participante</th><th>CFOP</th><th>Valor</th><th>ICMS/ISS</th><th>PIS/COFINS</th><th>Ações</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  };
+
+  // Observa quando o painel #fiscal é ativado para renderizar sempre
+  var obs = new MutationObserver(function(){
+    var sec = document.getElementById('fiscal');
+    if (sec && sec.classList.contains('active')) {
+      window.renderFiscalModule();
+    }
+  });
+  document.addEventListener('DOMContentLoaded', function(){
+    var sec = document.getElementById('fiscal');
+    if (sec) obs.observe(sec, { attributes: true, attributeFilter: ['class'] });
+    setTimeout(function(){ if (typeof window.renderFiscalModule === 'function') window.renderFiscalModule(); }, 300);
+  });
+})();
+</script>
+
+
+<script>
+(function(){
+  window._fisDraftItems = window._fisDraftItems || [];
+
+  function fmtM2(v){
+    if (typeof window.money === 'function') return window.money(v);
+    return (Number(v) || 0).toLocaleString('pt-BR', { style:'currency', currency:'BRL' });
+  }
+  function esc2(s){
+    if (typeof window.esc === 'function') return window.esc(s || '');
+    return String(s || '').replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  window.renderFiscalDraftItems = function(){
+    var box = document.getElementById('fisDraftItemsBox');
+    if (!box) return;
+    var list = window._fisDraftItems || [];
+    if (!list.length) {
+      box.innerHTML = '<div style="font-size:12px;color:var(--text-muted);padding:6px">Nenhum item adicionado ainda. Preencha os campos acima e clique em <b>+ Adicionar Item</b>.</div>';
+      return;
+    }
+    var rows = list.map(function(it, i){
+      return '<tr>' +
+        '<td>' + (i+1) + '</td>' +
+        '<td>' + esc2(it.codigo) + '</td>' +
+        '<td>' + esc2(it.descricao) + '</td>' +
+        '<td>' + esc2(it.ncm) + '</td>' +
+        '<td>' + esc2(it.cfop) + '</td>' +
+        '<td>' + esc2(it.qtd) + '</td>' +
+        '<td>' + fmtM2(it.vlrUnit) + '</td>' +
+        '<td><b>' + fmtM2(it.total) + '</b></td>' +
+        '<td><button type="button" class="btn btn-ghost btn-sm" onclick="removeFiscalDraftItem(' + i + ')">✕</button></td>' +
+      '</tr>';
+    }).join('');
+    box.innerHTML = '<div class="table-wrap"><table><thead><tr><th>#</th><th>Cód</th><th>Descrição</th><th>NCM/NBS</th><th>CFOP</th><th>Qtd</th><th>Vlr Unit</th><th>Total</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  };
+
+  window.addFiscalDraftItem = function(){
+    var cod = (document.getElementById('fisItCod') && document.getElementById('fisItCod').value.trim()) || ('IT' + (window._fisDraftItems.length + 1));
+    var desc = (document.getElementById('fisItDesc') && document.getElementById('fisItDesc').value.trim()) || 'Item de Nota Fiscal';
+    var ncm = (document.getElementById('fisItNcm') && document.getElementById('fisItNcm').value.trim()) || '00000000';
+    var cfop = (document.getElementById('fisItCfop') && document.getElementById('fisItCfop').value.trim()) || '5102';
+    var qtd = Number((document.getElementById('fisItQtd') && document.getElementById('fisItQtd').value) || 1) || 1;
+    var vlr = Number((document.getElementById('fisItVlr') && document.getElementById('fisItVlr').value) || 0) || 0;
+    window._fisDraftItems.push({
+      codigo: cod,
+      descricao: desc,
+      ncm: ncm,
+      cfop: cfop,
+      qtd: qtd,
+      vlrUnit: vlr,
+      total: Number((qtd * vlr).toFixed(2))
+    });
+    var sum = window._fisDraftItems.reduce(function(s, x){ return s + (Number(x.total) || 0); }, 0);
+    var vEl = document.getElementById('fisValor');
+    if (vEl && sum > 0) vEl.value = sum.toFixed(2);
+    if (document.getElementById('fisItDesc')) document.getElementById('fisItDesc').value = '';
+    if (document.getElementById('fisItVlr')) document.getElementById('fisItVlr').value = '0';
+    window.renderFiscalDraftItems();
+  };
+
+  window.removeFiscalDraftItem = function(idx){
+    window._fisDraftItems.splice(idx, 1);
+    window.renderFiscalDraftItems();
+  };
+
+  window.clearFiscalDraftItems = function(){
+    window._fisDraftItems = [];
+    window.renderFiscalDraftItems();
+  };
+
+  window.addFiscalNoteManual = function(){
+    if (!Array.isArray(window.allFiscalNotes)) window.allFiscalNotes = [];
+    var comp = (document.getElementById('fisComp') && document.getElementById('fisComp').value) || '2026-12';
+    var tipo = (document.getElementById('fisTipo') && document.getElementById('fisTipo').value) || 'ENTRADA';
+    var modelo = (document.getElementById('fisModelo') && document.getElementById('fisModelo').value) || '55';
+    var numero = (document.getElementById('fisNumero') && document.getElementById('fisNumero').value.trim()) || String(Math.floor(100000 + Math.random()*899999));
+    var chave = (document.getElementById('fisChave') && document.getElementById('fisChave').value.trim()) || '';
+    var docPart = (document.getElementById('fisDoc') && document.getElementById('fisDoc').value.trim()) || '00.000.000/0001-00';
+    var nomePart = (document.getElementById('fisNome') && document.getElementById('fisNome').value.trim()) || 'Participante Manual';
+    var valor = Number((document.getElementById('fisValor') && document.getElementById('fisValor').value) || 0) || 0;
+    var icmsIss = Number((document.getElementById('fisIcms') && document.getElementById('fisIcms').value) || 0) || 0;
+    var ipi = Number((document.getElementById('fisIpi') && document.getElementById('fisIpi').value) || 0) || 0;
+    var pis = Number((document.getElementById('fisPis') && document.getElementById('fisPis').value) || 0) || 0;
+    var cofins = Number((document.getElementById('fisCofins') && document.getElementById('fisCofins').value) || 0) || 0;
+
+    var itens = (window._fisDraftItems || []).slice();
+    if (!itens.length && valor > 0) {
+      itens = [{ codigo:'MAN-1', descricao:'Item lançado manualmente - ' + nomePart, ncm: modelo === 'NFSE' ? '010101' : '00000000', cfop: tipo === 'ENTRADA' ? '1102' : '5102', qtd:1, vlrUnit:valor, total:valor }];
+    }
+    var sumItens = itens.reduce(function(s, x){ return s + (Number(x.total) || 0); }, 0);
+    if (sumItens > 0 && valor === 0) valor = sumItens;
+
+    var cid = (window.company && window.company.id) ? window.company.id : '';
+    var note = {
+      id: 'nf_' + Date.now() + '_' + Math.floor(Math.random()*1000),
+      companyId: cid,
+      comp: comp,
+      data: comp + '-15',
+      tipo: tipo,
+      modelo: modelo,
+      serie: '1',
+      numero: numero,
+      chave: chave,
+      docPart: docPart,
+      nomePart: nomePart,
+      cfop: (itens[0] && itens[0].cfop) || (tipo === 'ENTRADA' ? '1102' : '5102'),
+      valor: valor,
+      icms: modelo === 'NFSE' ? 0 : icmsIss,
+      iss: modelo === 'NFSE' ? icmsIss : 0,
+      ipi: ipi,
+      pis: pis,
+      cofins: cofins,
+      itens: itens
+    };
+
+    window.allFiscalNotes.push(note);
+    try { localStorage.setItem('erp_dp_fiscal_notes', JSON.stringify(window.allFiscalNotes)); } catch(e){}
+    if (typeof window.saveFiscalAndAccLocal === 'function') {
+      try { window.saveFiscalAndAccLocal(); } catch(e){}
+    }
+    window._fisDraftItems = [];
+    window.renderFiscalDraftItems();
+    if (typeof window.setFiscalView === 'function') window.setFiscalView('gerenciar');
+    if (typeof window.renderFiscalModule === 'function') window.renderFiscalModule();
+  };
+
+  function seedModelCompaniesNotes(){
+    if (!Array.isArray(window.allFiscalNotes)) window.allFiscalNotes = [];
+    var comps = Array.from(new Set([
+      (document.getElementById('fisComp') && document.getElementById('fisComp').value) || '2026-12',
+      '2026-11',
+      '2026-12'
+    ]));
+    var companiesList = Array.isArray(window.companies) && window.companies.length
+      ? window.companies
+      : (window.company ? [window.company] : [{ id: 'empresa_modelo', name: 'Empresa Modelo' }]);
+
+    var templates = [
+      { tipo:'ENTRADA', modelo:'55', numero:'10041', docPart:'12.345.678/0001-90', nomePart:'Distribuidora Norte Paraná Ltda', cfop:'1102', valor:4850.00, icms:582.00, ipi:120.00, pis:79.90, cofins:368.60,
+        itens:[
+          { codigo:'PRD-01', descricao:'Notebook Corporativo 15"', ncm:'84713012', cfop:'1102', qtd:1, vlrUnit:3650.00, total:3650.00 },
+          { codigo:'PRD-02', descricao:'Kit Teclado e Mouse Sem Fio', ncm:'84716052', cfop:'1102', qtd:5, vlrUnit:240.00, total:1200.00 }
+        ]
+      },
+      { tipo:'SAIDA', modelo:'55', numero:'20118', docPart:'98.765.432/0001-10', nomePart:'Comércio Varejista Londrina SA', cfop:'5102', valor:9200.00, icms:1104.00, ipi:0, pis:151.80, cofins:699.20,
+        itens:[
+          { codigo:'SRV-10', descricao:'Estação de Trabalho Completa', ncm:'84714190', cfop:'5102', qtd:2, vlrUnit:4600.00, total:9200.00 }
+        ]
+      },
+      { tipo:'CTE', modelo:'57', numero:'3009', docPart:'45.123.789/0001-55', nomePart:'Transportadora Sul Expresso Ltda', cfop:'1353', valor:1450.00, icms:174.00, ipi:0, pis:23.92, cofins:110.20,
+        itens:[
+          { codigo:'CTE-01', descricao:'Frete Rodoviário — Rota Londrina/Curitiba', ncm:'99010001', cfop:'1353', qtd:1, vlrUnit:1450.00, total:1450.00 }
+        ]
+      },
+      { tipo:'NFSE_TOMADO', modelo:'NFSE', numero:'882', docPart:'33.444.555/0001-22', nomePart:'Contabilidade & Consultoria Digital ME', cfop:'1933', valor:2100.00, icms:0, iss:105.00, pis:34.65, cofins:159.60,
+        itens:[
+          { codigo:'NFS-T1', descricao:'Assessoria Técnica Mensal', ncm:'17.01', cfop:'1933', qtd:1, vlrUnit:2100.00, total:2100.00 }
+        ]
+      },
+      { tipo:'NFSE_PRESTADO', modelo:'NFSE', numero:'514', docPart:'11.222.333/0001-88', nomePart:'Indústria Horizonte Ltda', cfop:'5933', valor:6400.00, icms:0, iss:320.00, pis:105.60, cofins:486.40,
+        itens:[
+          { codigo:'NFS-P1', descricao:'Implantação e Suporte de Sistema', ncm:'01.07', cfop:'5933', qtd:1, vlrUnit:6400.00, total:6400.00 }
+        ]
+      }
+    ];
+
+    var added = false;
+    companiesList.forEach(function(c, cIdx){
+      var cid = c && c.id ? String(c.id) : ('modelo_' + cIdx);
+      comps.forEach(function(comp, kIdx){
+        var hasForComp = window.allFiscalNotes.some(function(n){
+          return String(n.companyId || '') === cid && String(n.comp || '') === String(comp);
+        });
+        if (!hasForComp) {
+          templates.forEach(function(tpl, tIdx){
+            window.allFiscalNotes.push({
+              id: 'seed_' + cid + '_' + comp + '_' + tIdx,
+              companyId: cid,
+              comp: comp,
+              data: comp + '-' + String(10 + tIdx * 3).padStart(2, '0'),
+              tipo: tpl.tipo,
+              modelo: tpl.modelo,
+              serie: '1',
+              numero: String(Number(tpl.numero) + cIdx * 10 + kIdx),
+              chave: '',
+              docPart: tpl.docPart,
+              nomePart: tpl.nomePart,
+              cfop: tpl.cfop,
+              valor: tpl.valor,
+              icms: tpl.icms || 0,
+              iss: tpl.iss || 0,
+              ipi: tpl.ipi || 0,
+              pis: tpl.pis || 0,
+              cofins: tpl.cofins || 0,
+              itens: tpl.itens.map(function(it){ return Object.assign({}, it); })
+            });
+            added = true;
+          });
+        }
+      });
+    });
+
+    if (added) {
+      try { localStorage.setItem('erp_dp_fiscal_notes', JSON.stringify(window.allFiscalNotes)); } catch(e){}
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', function(){
+    setTimeout(function(){
+      seedModelCompaniesNotes();
+      window.renderFiscalDraftItems();
+      if (typeof window.renderFiscalModule === 'function') window.renderFiscalModule();
+    }, 350);
+  });
+})();
+</script>
+
+
+<script>
+window.setFiscalIncludeTab = function(tab){
+  var c = document.getElementById('fisIncludeCabecalho');
+  var it = document.getElementById('fisIncludeItens');
+  if(c) c.style.display = (tab === 'cabecalho') ? '' : 'none';
+  if(it) it.style.display = (tab === 'itens') ? '' : 'none';
+  var bC = document.getElementById('fisTabCabecalho');
+  var bI = document.getElementById('fisTabItens');
+  if(bC) bC.className = 'btn btn-sm ' + (tab === 'cabecalho' ? 'btn-primary' : 'btn-ghost');
+  if(bI) bI.className = 'btn btn-sm ' + (tab === 'itens' ? 'btn-primary' : 'btn-ghost');
+  if(tab === 'itens' && typeof window.renderFiscalDraftItems === 'function') window.renderFiscalDraftItems();
+};
+</script>
+
+
+<script>
+(function(){
+  function num(id){
+    var el = document.getElementById(id);
+    return el ? (Number(el.value) || 0) : 0;
+  }
+  function str(id, fallback){
+    var el = document.getElementById(id);
+    return el ? (el.value.trim() || (fallback || '')) : (fallback || '');
+  }
+  function fmt(v){
+    if (typeof window.money === 'function') return window.money(v);
+    return (Number(v)||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+  }
+  function escH(s){
+    if (typeof window.esc === 'function') return window.esc(s||'');
+    return String(s||'').replace(/[&<>"']/g,function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  window.addFiscalDraftItem = function(){
+    window._fisDraftItems = window._fisDraftItems || [];
+    var qtd = num('fisItQtd') || 1;
+    var vlr = num('fisItVlr') || 0;
+    var item = {
+      codigo: str('fisItCod', 'IT' + (window._fisDraftItems.length + 1)),
+      descricao: str('fisItDesc', 'Item de Nota Fiscal'),
+      ncm: str('fisItNcm', '00000000'),
+      cfop: str('fisItCfop', '5102'),
+      cst: str('fisItCst', str('fisCst', '00')),
+      qtd: qtd,
+      vlrUnit: vlr,
+      total: Number((qtd * vlr).toFixed(2)),
+      icms: num('fisItIcms'),
+      icmsSt: num('fisItSt'),
+      ipi: num('fisItIpi'),
+      pis: num('fisItPis'),
+      cofins: num('fisItCofins'),
+      iss: num('fisItIss'),
+      ibs: num('fisItIbs'),
+      cbs: num('fisItCbs'),
+      isTax: num('fisItIs')
+    };
+    window._fisDraftItems.push(item);
+
+    // Soma tributos dos itens no cabeçalho se não preenchidos
+    var sumTotal = window._fisDraftItems.reduce(function(s,x){return s+(Number(x.total)||0);},0);
+    if (sumTotal > 0 && document.getElementById('fisValor')) document.getElementById('fisValor').value = sumTotal.toFixed(2);
+    var mapSums = [
+      ['fisIcms', 'icms'], ['fisIcmsSt', 'icmsSt'], ['fisIpi', 'ipi'],
+      ['fisPis', 'pis'], ['fisCofins', 'cofins'], ['fisIssRet', 'iss'],
+      ['fisIbs', 'ibs'], ['fisCbs', 'cbs'], ['fisIs', 'isTax']
+    ];
+    mapSums.forEach(function(pair){
+      var el = document.getElementById(pair[0]);
+      if (!el) return;
+      var tot = window._fisDraftItems.reduce(function(s,x){return s+(Number(x[pair[1]])||0);},0);
+      if (tot > 0) el.value = tot.toFixed(2);
+    });
+
+    if (document.getElementById('fisItDesc')) document.getElementById('fisItDesc').value = '';
+    if (document.getElementById('fisItVlr')) document.getElementById('fisItVlr').value = '0';
+    if (typeof window.renderFiscalDraftItems === 'function') window.renderFiscalDraftItems();
+  };
+
+  window.renderFiscalDraftItems = function(){
+    var box = document.getElementById('fisDraftItemsBox');
+    if (!box) return;
+    var list = window._fisDraftItems || [];
+    if (!list.length) {
+      box.innerHTML = '<div style="font-size:12px;color:var(--text-muted);padding:6px">Nenhum item adicionado. Preencha os campos (incluindo impostos SPED/SEFAZ e IBS/CBS/IS) e clique em <b>+ Adicionar Item</b>.</div>';
+      return;
+    }
+    var rows = list.map(function(it, i){
+      return '<tr>' +
+        '<td>'+(i+1)+'</td>' +
+        '<td>'+escH(it.codigo)+'</td>' +
+        '<td>'+escH(it.descricao)+'</td>' +
+        '<td>'+escH(it.ncm)+'</td>' +
+        '<td>'+escH(it.cfop)+'</td>' +
+        '<td>'+escH(it.cst||'-')+'</td>' +
+        '<td>'+escH(it.qtd)+'</td>' +
+        '<td>'+fmt(it.vlrUnit)+'</td>' +
+        '<td><b>'+fmt(it.total)+'</b></td>' +
+        '<td>'+fmt(it.icms)+'</td>' +
+        '<td>'+fmt(it.icmsSt)+'</td>' +
+        '<td>'+fmt(it.ipi)+'</td>' +
+        '<td>'+fmt(it.pis)+'</td>' +
+        '<td>'+fmt(it.cofins)+'</td>' +
+        '<td>'+fmt(it.iss)+'</td>' +
+        '<td>'+fmt(it.ibs)+'</td>' +
+        '<td>'+fmt(it.cbs)+'</td>' +
+        '<td>'+fmt(it.isTax)+'</td>' +
+        '<td><button type="button" class="btn btn-ghost btn-sm" onclick="removeFiscalDraftItem('+i+')">✕</button></td>' +
+      '</tr>';
+    }).join('');
+    box.innerHTML = '<div class="table-wrap"><table><thead><tr><th>#</th><th>Cód</th><th>Descrição</th><th>NCM</th><th>CFOP</th><th>CST</th><th>Qtd</th><th>Vlr Unit</th><th>Total</th><th>ICMS</th><th>ST</th><th>IPI</th><th>PIS</th><th>COFINS</th><th>ISS</th><th>IBS</th><th>CBS</th><th>IS</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+  };
+
+  var origAddNote = window.addFiscalNoteManual;
+  window.addFiscalNoteManual = function(){
+    if (typeof origAddNote === 'function') origAddNote();
+    if (!Array.isArray(window.allFiscalNotes) || !window.allFiscalNotes.length) return;
+    var last = window.allFiscalNotes[window.allFiscalNotes.length - 1];
+    var modelo = str('fisModelo', '55');
+    var icmsIss = num('fisIcms');
+    last.icms = modelo === 'NFSE' ? 0 : icmsIss;
+    last.iss = modelo === 'NFSE' ? icmsIss : 0;
+    last.icmsSt = num('fisIcmsSt');
+    last.fcp = num('fisFcp');
+    last.ii = num('fisIi');
+    last.ipi = num('fisIpi');
+    last.pis = num('fisPis');
+    last.cofins = num('fisCofins');
+    last.issRet = num('fisIssRet');
+    last.irrf = num('fisIrrf');
+    last.csll = num('fisCsll');
+    last.inssRet = num('fisInssRet');
+    last.ibs = num('fisIbs');
+    last.cbs = num('fisCbs');
+    last.isTax = num('fisIs');
+    last.cst = str('fisCst', '00');
+    last.cstPis = str('fisCstPis', '01');
+    try { localStorage.setItem('erp_dp_fiscal_notes', JSON.stringify(window.allFiscalNotes)); } catch(e){}
+    if (typeof window.renderFiscalModule === 'function') window.renderFiscalModule();
+  };
+
+  // Enriquece o detalhamento expandido de cada nota com todos os impostos SPED/SEFAZ e Reforma Tributária
+  var origRenderFis = window.renderFiscalModule;
+  window.renderFiscalModule = function(){
+    if (typeof origRenderFis === 'function') origRenderFis();
+    var container = document.getElementById('fisNotasContainer');
+    if (!container) return;
+    var notes = Array.isArray(window.allFiscalNotes) ? window.allFiscalNotes : [];
+    var tab = window._fisTab || 'TODAS';
+    var cid = (window.company && window.company.id) ? String(window.company.id) : '';
+    var base = cid ? notes.filter(function(n){return String(n.companyId||'') === cid;}) : notes;
+    if (!base.length) base = notes;
+    var filtered = base.filter(function(n){
+      if (tab === 'TODAS') return true;
+      var t = String(n.tipo||'').toUpperCase();
+      var m = String(n.modelo||'').toUpperCase();
+      if (tab === 'CTE') return t === 'CTE' || m === '57';
+      if (tab === 'NFSE_TOMADO') return t === 'NFSE_TOMADO' || (m.indexOf('NFSE') !== -1 && t === 'ENTRADA');
+      if (tab === 'NFSE_PRESTADO') return t === 'NFSE_PRESTADO' || (m.indexOf('NFSE') !== -1 && t === 'SAIDA');
+      return t === tab;
+    });
+    filtered.forEach(function(n, idx){
+      var sub = document.getElementById('fisRowItens_' + idx);
+      if (!sub) return;
+      var td = sub.querySelector('td');
+      if (!td) return;
+      var taxBar = '<div style="display:flex;flex-wrap:wrap;gap:8px;padding:6px 0;font-size:12px">' +
+        '<span><b>CST:</b> '+escH(n.cst||'-')+'</span>' +
+        '<span><b>ICMS:</b> '+fmt(n.icms)+'</span>' +
+        '<span><b>ICMS-ST:</b> '+fmt(n.icmsSt)+'</span>' +
+        '<span><b>FCP:</b> '+fmt(n.fcp)+'</span>' +
+        '<span><b>IPI:</b> '+fmt(n.ipi)+'</span>' +
+        '<span><b>II:</b> '+fmt(n.ii)+'</span>' +
+        '<span><b>PIS:</b> '+fmt(n.pis)+'</span>' +
+        '<span><b>COFINS:</b> '+fmt(n.cofins)+'</span>' +
+        '<span><b>ISS:</b> '+fmt(n.iss)+'</span>' +
+        '<span><b>ISS Ret:</b> '+fmt(n.issRet)+'</span>' +
+        '<span><b>IRRF:</b> '+fmt(n.irrf)+'</span>' +
+        '<span><b>CSLL:</b> '+fmt(n.csll)+'</span>' +
+        '<span><b>INSS Ret:</b> '+fmt(n.inssRet)+'</span>' +
+        '<span><b>IBS:</b> '+fmt(n.ibs)+'</span>' +
+        '<span><b>CBS:</b> '+fmt(n.cbs)+'</span>' +
+        '<span><b>IS:</b> '+fmt(n.isTax)+'</span>' +
+      '</div>';
+      if (td.innerHTML.indexOf('IBS:') === -1) {
+        td.innerHTML = taxBar + td.innerHTML;
+      }
+    });
+  };
+})();
+</script>
+
+
+<script>
+(function(){
+  document.addEventListener('click', function(ev){
+    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-panel="accounting-reports"]') : null;
+    if (!btn) return;
+    setTimeout(function(){
+      if (typeof window.renderAccountingModule === 'function') window.renderAccountingModule();
+    }, 60);
+  });
+})();
+</script>
+
+
+<script>
+(function(){
+  var STORAGE_KEY = 'erp_dp_saved_acc_reports';
+  var currentKind = 'BALANCETE';
+
+  function loadSaved(){
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]') || []; } catch(e){ return []; }
+  }
+  function saveList(list){
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); } catch(e){}
+  }
+  function fmtMoney(v){
+    if (typeof window.money === 'function') return window.money(v);
+    return (Number(v)||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+  }
+  function escH(s){
+    if (typeof window.esc === 'function') return window.esc(s||'');
+    return String(s||'').replace(/[&<>"']/g,function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  window.setAccountingSubTab = function(tab){
+    var sec = document.getElementById('accounting');
+    if (!sec) return;
+    var cards = Array.prototype.slice.call(sec.querySelectorAll(':scope > .card'));
+    cards.forEach(function(c, i){
+      if (tab === 'lancamentos') c.style.display = (i < cards.length - 1) ? '' : 'none';
+      else c.style.display = (i === cards.length - 1) ? '' : 'none';
+    });
+    var b1 = document.getElementById('accTabLanc');
+    var b2 = document.getElementById('accTabRel');
+    if (b1) b1.className = 'btn btn-sm ' + (tab === 'lancamentos' ? 'btn-primary' : 'btn-ghost');
+    if (b2) b2.className = 'btn btn-sm ' + (tab === 'relatorios' ? 'btn-primary' : 'btn-ghost');
+  };
+
+  window.setAccPreviewKind = function(kind){
+    currentKind = kind || 'BALANCETE';
+    renderAccPreview();
+  };
+
+  function buildJuntaHtml(comp, companyObj){
+    var nome = escH((companyObj && companyObj.name) || 'EMPRESA MODELO LTDA');
+    var cnpj = escH((companyObj && companyObj.cnpj) || '00.000.000/0001-00');
+    var nire = escH((companyObj && companyObj.nire) || '41200000000');
+    var cidade = escH((companyObj && companyObj.city) || 'Londrina - PR');
+    var entries = Array.isArray(window.allAccountingEntries) ? window.allAccountingEntries : [];
+    var totalDeb = entries.reduce(function(s,e){return s+(Number(e.value)||0);},0);
+    return '<div id="accPrintableArea" style="padding:24px;border:1px solid var(--border,#cbd5e1);border-radius:8px;background:#fff;color:#0f172a">' +
+      '<div style="text-align:center;border-bottom:2px solid #0f172a;padding-bottom:12px;margin-bottom:18px">' +
+        '<div style="font-size:12px;letter-spacing:1px;text-transform:uppercase">Junta Comercial — Encadernação Oficial</div>' +
+        '<h2 style="margin:6px 0">TERMO DE ABERTURA E ENCERRAMENTO</h2>' +
+        '<div style="font-size:13px">Livro Diário / Demonstrativos Contábeis (NBC TG 1000)</div>' +
+      '</div>' +
+      '<p style="line-height:1.7">Contém este volume devidamente encadernado o <b>Livro Diário e Demonstrativos Contábeis</b> da empresa <b>' + nome + '</b>, inscrita no CNPJ sob o nº <b>' + cnpj + '</b>, NIRE <b>' + nire + '</b>, sediada em <b>' + cidade + '</b>, referente à competência <b>' + escH(comp) + '</b>, compreendendo <b>' + entries.length + '</b> lançamento(s) no montante de <b>' + fmtMoney(totalDeb) + '</b>.</p>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:36px;margin-top:48px;text-align:center;font-size:12px">' +
+        '<div style="border-top:1px solid #0f172a;padding-top:6px">Representante Legal / Administrador</div>' +
+        '<div style="border-top:1px solid #0f172a;padding-top:6px">Contador Responsável (CRC)</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function renderAccPreview(){
+    var box = document.getElementById('accReportPreviewBox');
+    if (!box) return;
+    var comp = (document.getElementById('accComp') && document.getElementById('accComp').value) || '2026-12';
+    var compObj = window.company || (Array.isArray(window.companies) && window.companies[0]) || {};
+
+    if (currentKind === 'JUNTA') {
+      box.innerHTML = buildJuntaHtml(comp, compObj);
+      return;
+    }
+
+    var entries = Array.isArray(window.allAccountingEntries) ? window.allAccountingEntries : [];
+    var filtered = entries.filter(function(e){ return !e.comp || String(e.comp) === comp; });
+    if (!filtered.length) filtered = entries;
+
+    var rows = filtered.map(function(e, i){
+      return '<tr>' +
+        '<td>'+(i+1)+'</td>' +
+        '<td>'+escH(e.data || comp+'-28')+'</td>' +
+        '<td>'+escH(e.debit || '-')+'</td>' +
+        '<td>'+escH(e.credit || '-')+'</td>' +
+        '<td>'+escH(e.history || e.historico || 'Lançamento contábil')+'</td>' +
+        '<td><b>'+fmtMoney(e.value)+'</b></td>' +
+      '</tr>';
+    }).join('');
+
+    box.innerHTML = '<div id="accPrintableArea" style="padding:16px;background:#fff;color:#0f172a;border-radius:8px">' +
+      '<h3 style="margin:0 0 8px 0">' + escH(currentKind) + ' — Competência ' + escH(comp) + '</h3>' +
+      '<div class="table-wrap"><table><thead><tr><th>#</th><th>Data</th><th>Débito</th><th>Crédito</th><th>Histórico</th><th>Valor</th></tr></thead><tbody>' +
+      (rows || '<tr><td colspan="6" style="text-align:center">Sem lançamentos na competência.</td></tr>') +
+      '</tbody></table></div>' +
+    '</div>';
+  }
+
+  window.saveCurrentAccReport = function(){
+    var comp = (document.getElementById('accComp') && document.getElementById('accComp').value) || '2026-12';
+    var list = loadSaved();
+    var rec = {
+      id: 'rep_' + Date.now(),
+      kind: currentKind,
+      comp: comp,
+      savedAt: new Date().toLocaleString('pt-BR'),
+      companyName: (window.company && window.company.name) || 'Empresa Modelo',
+      html: (document.getElementById('accReportPreviewBox') && document.getElementById('accReportPreviewBox').innerHTML) || ''
+    };
+    list.unshift(rec);
+    saveList(list);
+    renderSavedReports();
+    var navBtn = document.querySelector('[data-panel="accounting-reports"]');
+    if (navBtn) navBtn.click();
+  };
+
+  window.openSavedAccReport = function(id){
+    var rec = loadSaved().find(function(r){ return r.id === id; });
+    if (!rec) return;
+    var box = document.getElementById('accReportPreviewBox');
+    if (box) box.innerHTML = rec.html;
+  };
+
+  window.deleteSavedAccReport = function(id){
+    var list = loadSaved().filter(function(r){ return r.id !== id; });
+    saveList(list);
+    renderSavedReports();
+  };
+
+  window.openJuntaComercialModal = function(){
+    currentKind = 'JUNTA';
+    renderAccPreview();
+    var navBtn = document.querySelector('[data-panel="accounting-reports"]');
+    if (navBtn) navBtn.click();
+  };
+
+  window.printAccReportPdf = function(id){
+    if (id) window.openSavedAccReport(id);
+    renderAccPreview();
+    var area = document.getElementById('accPrintableArea');
+    var html = area ? area.outerHTML : (document.getElementById('accReportPreviewBox') ? document.getElementById('accReportPreviewBox').innerHTML : '');
+    var w = window.open('', '_blank', 'width=900,height=700');
+    if (!w) { window.print(); return; }
+    w.document.write('<html><head><title>Relatório Contábil / Junta Comercial</title><style>body{font-family:Arial,sans-serif;padding:24px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left;font-size:12px}</style></head><body>' + html + '<script>window.onload=function(){window.print();};<\/script></body></html>');
+    w.document.close();
+  };
+
+  function renderSavedReports(){
+    var box = document.getElementById('accSavedReportsList');
+    var badge = document.getElementById('accSavedCountBadge');
+    var list = loadSaved();
+    if (badge) badge.textContent = list.length + ' salvo(s)';
+    if (!box) return;
+    if (!list.length) {
+      box.innerHTML = '<div style="padding:12px;color:var(--text-muted);font-size:13px">Nenhum relatório salvo ainda. Clique em <b>Salvar Relatório Atual</b> para mantê-lo aqui.</div>';
+      return;
+    }
+    var rows = list.map(function(r){
+      return '<tr>' +
+        '<td><b>'+escH(r.kind)+'</b></td>' +
+        '<td>'+escH(r.comp)+'</td>' +
+        '<td>'+escH(r.companyName)+'</td>' +
+        '<td>'+escH(r.savedAt)+'</td>' +
+        '<td style="white-space:nowrap">' +
+          '<button type="button" class="btn btn-ghost btn-sm" onclick="openSavedAccReport(''+escH(r.id)+'')">Abrir</button> ' +
+          '<button type="button" class="btn btn-primary btn-sm" onclick="printAccReportPdf(''+escH(r.id)+'')">🖨 PDF</button> ' +
+          '<button type="button" class="btn btn-ghost btn-sm" onclick="deleteSavedAccReport(''+escH(r.id)+'')">🗑</button>' +
+        '</td>' +
+      '</tr>';
+    }).join('');
+    box.innerHTML = '<div class="table-wrap"><table><thead><tr><th>Tipo</th><th>Competência</th><th>Empresa</th><th>Salvo em</th><th>Ações</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+  }
+
+  document.addEventListener('DOMContentLoaded', function(){
+    setTimeout(function(){
+      renderSavedReports();
+      renderAccPreview();
+    }, 300);
+  });
+})();
+</script>
 
 </body>
 </html>
