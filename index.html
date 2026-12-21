@@ -905,6 +905,10 @@ body:not(.auth-locked) .app{display:grid}
 
     <button class="btn btn-primary login-btn" type="submit">Entrar</button>
 
+    <div style="text-align:center;margin-top:8px">
+      <button type="button" class="login-link-btn" onclick="openResetPasswordModal()">Esqueci minha senha / Resetar senha</button>
+    </div>
+
     <div class="login-switch-row">
       <span>Não tem conta?</span>
       <button type="button" class="login-link-btn" onclick="switchAuthScreen('register')">Criar conta</button>
@@ -6141,17 +6145,25 @@ function handleCreateAccountRequest(ev) {
   document.getElementById('verifyEmailTargetText').textContent =
     `Enviamos um código de validação de 6 dígitos para ${email}.`;
   const hintBox = document.getElementById('verifyPreviewCodeBox');
-  const hintVal = document.getElementById('verifyCodeHintValue');
-  if (hintBox && hintVal) {
-    hintVal.textContent = code;
-    hintBox.style.display = 'block';
-  }
+  if (hintBox) hintBox.style.display = 'none';
   const codeInput = document.getElementById('regVerifyCode');
   if (codeInput) {
     codeInput.value = '';
     setTimeout(() => codeInput.focus(), 40);
   }
-  showRegisterFeedback(`Código de validação gerado para ${email}. Confirme abaixo para ativar a conta.`, false);
+  showRegisterFeedback(`Enviando código de validação para ${email}...`, false);
+  sendSystemEmailViaSmtp(
+    email,
+    'Código de Verificação de Conta — PulseDP',
+    `Seu código de verificação para ativar sua conta no PulseDP é: ${code}`,
+    `<p>Olá,</p><p>Seu código de verificação para ativar sua conta no <b>PulseDP</b> é:</p><h2 style="letter-spacing:4px">${code}</h2><p>Este código expira em 10 minutos.</p>`
+  ).then(res => {
+    if (res && res.ok) {
+      showRegisterFeedback(`Código de validação enviado para ${email}! Verifique sua caixa de entrada e spam.`, false);
+    } else {
+      showRegisterFeedback(`Falha ao enviar e-mail via SMTP (${(res && res.error) || 'verifique a configuração SMTP no /admin'}).`, true);
+    }
+  });
 }
 
 function handleConfirmEmailAndCreateAccount() {
@@ -6240,7 +6252,7 @@ function handleLogin(ev) {
   }
 
   if (matched) {
-    if (matched.emailVerified === false) {
+    if (matched.emailVerified !== true) {
       if (err) {
         err.textContent = 'Este e-mail ainda não foi validado. Crie ou valide a conta na tela Criar conta.';
         err.classList.add('show');
