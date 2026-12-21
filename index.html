@@ -7334,8 +7334,7 @@ function exportFiscalEFD(kind) {
     lines.push(`|9999|${lines.length + 1}|`);
   }
 
-  const blob = new Blob([lines.join('
-')], { type: 'text/plain;charset=utf-8' });
+  const blob = new Blob([lines.join('\r\n')], { type: 'text/plain;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `SPED_EFD_${kind.toUpperCase()}_${comp}.txt`;
