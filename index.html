@@ -1030,6 +1030,7 @@ body:not(.auth-locked) .app{display:grid}
     <button data-panel="vacation"><span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M12 3v3"/><path d="M4.5 11a7.5 7.5 0 0 1 15 0z"/><line x1="12" y1="11" x2="12" y2="21"/><path d="M7 21h10"/></svg></span>Cálculo de Férias</button>
     <button data-panel="thirteenth"><span class="nav-ico"><svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13"/><path d="M3 12h18"/><path d="M12 8c-1.8 0-3.5-1.1-3.5-2.5S9.8 3 12 3s3.5 1.1 3.5 2.5S13.8 8 12 8z"/></svg></span>13º Salário</button>
     <button data-panel="termination"><span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></span>Desligamento (TRCT)</button>
+    <button data-panel="consignado"><span class="nav-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg></span>Consignado (MTE)</button>
     <button data-panel="history"><span class="nav-ico"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg></span>Recibos & Holerites</button>
 
         <div class="nav-section">Fiscal & Contábil</div>
@@ -2742,10 +2743,23 @@ window.exportFiscalResumoCSV = window.exportFiscalResumoCSV || function(){
                 </div>
               </div>
 
-              <div class="grid-3" style="margin-bottom:12px">
-                <div class="card" style="padding:12px;margin:0"><div class="muted" style="font-size:12px">Entradas / Tomados</div><div id="fisTotEntradas" style="font-size:20px;font-weight:700;margin-top:4px">R$ 0,00</div></div>
-                <div class="card" style="padding:12px;margin:0"><div class="muted" style="font-size:12px">Saídas / Prestados</div><div id="fisTotSaidas" style="font-size:20px;font-weight:700;margin-top:4px">R$ 0,00</div></div>
-                <div class="card" style="padding:12px;margin:0"><div class="muted" style="font-size:12px">Impostos Estimados</div><div id="fisTotImpostos" style="font-size:20px;font-weight:700;color:var(--primary);margin-top:4px">R$ 0,00</div></div>
+              <div id="fisTotalsGrid" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px">
+                <div class="card" style="padding:14px 16px;margin:0;border-radius:12px">
+                  <div class="muted" style="font-size:12px">Total Filtrado</div>
+                  <div id="fisTotQtd" style="font-size:22px;font-weight:700;margin-top:4px">0 nota(s)</div>
+                </div>
+                <div class="card" style="padding:14px 16px;margin:0;border-radius:12px">
+                  <div class="muted" style="font-size:12px">Entradas / Tomados</div>
+                  <div id="fisTotEntradas" style="font-size:22px;font-weight:700;color:#059669;margin-top:4px">R$ 0,00</div>
+                </div>
+                <div class="card" style="padding:14px 16px;margin:0;border-radius:12px">
+                  <div class="muted" style="font-size:12px">Saídas / Prestados</div>
+                  <div id="fisTotSaidas" style="font-size:22px;font-weight:700;color:#2563eb;margin-top:4px">R$ 0,00</div>
+                </div>
+                <div class="card" style="padding:14px 16px;margin:0;border-radius:12px">
+                  <div class="muted" style="font-size:12px">Impostos Estimados</div>
+                  <div id="fisTotImpostos" style="font-size:22px;font-weight:700;color:#e11d48;margin-top:4px">R$ 0,00</div>
+                </div>
               </div>
 
               <div class="card-header" style="padding:0 0 8px 0;border:0">
@@ -2988,8 +3002,96 @@ window.exportFiscalResumoCSV = window.exportFiscalResumoCSV || function(){
         </div>
       </section>
 
+      <section class="panel" id="panel-consignado" style="display:none">
+        <div class="page-head">
+          <div>
+            <h1>Empréstimo Consignado (eConsignado / MTE)</h1>
+            <p>Gestão de descontos em folha, importação de arquivos do MTE e lançamento automático na Folha de Pagamento.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <label class="btn btn-primary btn-sm" style="cursor:pointer;margin:0">
+              📥 Importar Arquivo MTE (CSV/TXT/JSON)
+              <input type="file" id="consMteFileInput" accept=".csv,.txt,.json" style="display:none">
+            </label>
+            <button type="button" class="btn btn-ghost btn-sm" onclick="exportConsignadoCSV()">⬇ Exportar Conferência</button>
+          </div>
+        </div>
 
-    </main>
+        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px">
+          <div class="card" style="padding:14px 16px;margin:0">
+            <div class="muted" style="font-size:12px">Contratos Ativos</div>
+            <div id="consTotQtd" style="font-size:22px;font-weight:700;margin-top:4px">0</div>
+          </div>
+          <div class="card" style="padding:14px 16px;margin:0">
+            <div class="muted" style="font-size:12px">Parcela Mensal Total</div>
+            <div id="consTotParcela" style="font-size:22px;font-weight:700;color:#2563eb;margin-top:4px">R$ 0,00</div>
+          </div>
+          <div class="card" style="padding:14px 16px;margin:0">
+            <div class="muted" style="font-size:12px">Lançados na Folha</div>
+            <div id="consTotFolha" style="font-size:22px;font-weight:700;color:#059669;margin-top:4px">0</div>
+          </div>
+          <div class="card" style="padding:14px 16px;margin:0">
+            <div class="muted" style="font-size:12px">Divergências MTE</div>
+            <div id="consTotDiverg" style="font-size:22px;font-weight:700;color:#e11d48;margin-top:4px">0</div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:14px">
+          <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            <div>
+              <h3 style="margin:0">Lançamento / Ajuste Manual de Contrato</h3>
+              <div class="muted" style="font-size:12px">Ao salvar, o desconto é lançado automaticamente na Folha de Pagamento (rubrica de desconto consignado).</div>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" onclick="addConsignadoManual()">+ Salvar e Lançar na Folha</button>
+          </div>
+          <div class="form-grid" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">
+            <div><label>CPF do Colaborador</label><input type="text" id="consCpf" placeholder="000.000.000-00"></div>
+            <div><label>Nome do Colaborador</label><input type="text" id="consNome" placeholder="Nome completo"></div>
+            <div><label>Instituição / Banco</label><input type="text" id="consBanco" placeholder="Banco / IF"></div>
+            <div><label>Nº do Contrato / Matrícula</label><input type="text" id="consContrato" placeholder="CTR-2026-001"></div>
+            <div><label>Competência</label><input type="month" id="consComp" value="2026-12"></div>
+            <div><label>Valor Parcela (R$)</label><input type="number" step="0.01" id="consParcela" value="0"></div>
+            <div><label>Parcelas (ex.: 12/48)</label><input type="text" id="consPrazo" placeholder="01/48"></div>
+            <div><label>Status MTE</label>
+              <select id="consStatus">
+                <option value="CONCILIADO">Conciliado</option>
+                <option value="PENDENTE_MTE">Pendente MTE</option>
+                <option value="SEM_MARGEM">Sem Margem</option>
+                <option value="SUSPENSO">Suspenso</option>
+              </select>
+            </div>
+          </div>
+          <div id="consImportLog" style="margin-top:10px;font-size:12px;color:var(--text-muted,#64748b)"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            <h3 style="margin:0">Contratos &amp; Retorno MTE</h3>
+            <input type="text" id="consSearch" placeholder="Buscar por CPF, nome, banco ou contrato..." style="max-width:300px" oninput="renderConsignadoModule()">
+          </div>
+          <div class="table-wrap" style="overflow-x:auto">
+            <table>
+              <thead>
+                <tr>
+                  <th>Comp.</th>
+                  <th>CPF</th>
+                  <th>Colaborador</th>
+                  <th>Banco</th>
+                  <th>Contrato</th>
+                  <th>Parcela</th>
+                  <th>Prazo</th>
+                  <th>Status MTE</th>
+                  <th>Folha</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="consTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      </main>
   </div>
 </div>
 
@@ -7989,7 +8091,7 @@ async function confirmPasswordReset() {
             '<td><b>' + fmtMoney(n.valor) + '</b></td>' +
             '<td>' + fmtMoney((n.icms || 0) + (n.iss || 0)) + '</td>' +
             '<td>' + fmtMoney((n.pis || 0) + (n.cofins || 0)) + '</td>' +
-            '<td><button type="button" class="btn btn-ghost btn-sm" onclick="toggleFiscalNoteItems('fisItems_' + i + '')">' + (itens.length ? itens.length + ' item(ns)' : 'Detalhes') + '</button></td>' +
+            '<td><button type="button" class="btn btn-ghost btn-sm" onclick="toggleFiscalNoteItems(\'' + 'fisItems_' + i + '\')">' + (itens.length ? itens.length + ' item(ns)' : 'Detalhes') + '</button></td>' +
           '</tr>';
           var itemsInner = itens.length
             ? ('<table style="margin:6px 0;background:var(--surface)"><thead><tr><th>#</th><th>Código</th><th>Descrição</th><th>NCM/NBS</th><th>CFOP</th><th>Qtd</th><th>Vlr Unit</th><th>Total</th></tr></thead><tbody>' +
@@ -8173,8 +8275,8 @@ async function confirmPasswordReset() {
         '<td>' + fmtM((Number(n.icms)||0) + (Number(n.iss)||0)) + '</td>' +
         '<td>' + fmtM((Number(n.pis)||0) + (Number(n.cofins)||0)) + '</td>' +
         '<td style="white-space:nowrap">' +
-          '<button type="button" class="btn btn-ghost btn-sm" onclick="toggleFiscalNoteItems('fisRowItens_' + idx + '')">' + (itens.length ? itens.length + ' item(ns)' : 'Itens') + '</button> ' +
-          (typeof window.deleteFiscalNote === 'function' ? '<button type="button" class="btn btn-ghost btn-sm" onclick="deleteFiscalNote('' + escS(n.id || '') + '')">🗑</button>' : '') +
+          '<button type="button" class="btn btn-ghost btn-sm" onclick="toggleFiscalNoteItems(\'' + 'fisRowItens_' + idx + '\')">' + (itens.length ? itens.length + ' item(ns)' : 'Itens') + '</button> ' +
+          (typeof window.deleteFiscalNote === 'function' ? '<button type="button" class="btn btn-ghost btn-sm" onclick="deleteFiscalNote(\'' + escS(n.id || '') + '\')">🗑</button>' : '') +
         '</td>' +
       '</tr>';
 
@@ -8627,195 +8729,53 @@ window.setFiscalIncludeTab = function(tab){
 <script>
 (function(){
   document.addEventListener('click', function(ev){
-    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-panel="accounting-reports"]') : null;
+    var btn = ev.target && ev.target.closest ? ev.target.closest('[data-panel]') : null;
     if (!btn) return;
-    setTimeout(function(){
-      if (typeof window.renderAccountingModule === 'function') window.renderAccountingModule();
-    }, 60);
+    var target = btn.getAttribute('data-panel');
+    var consPanel = document.getElementById('panel-consignado');
+    if (target === 'consignado') {
+      setTimeout(function(){
+        document.querySelectorAll('.panel').forEach(function(p){
+          if (p.id === 'panel-consignado') p.classList.add('active');
+          else p.classList.remove('active');
+        });
+        document.querySelectorAll('[data-panel]').forEach(function(b){
+          if (b.getAttribute('data-panel') === 'consignado') b.classList.add('active');
+          else b.classList.remove('active');
+        });
+        var h = document.getElementById('headerSectionTitle');
+        if (h) h.textContent = 'Consignado (MTE)';
+        if (typeof window.renderConsignadoModule === 'function') window.renderConsignadoModule();
+      }, 20);
+    } else if (consPanel) {
+      consPanel.classList.remove('active');
+      setTimeout(function(){
+        renderPayrollConsignadoBadge();
+        injectFeriasProvisionarOption();
+      }, 60);
+    }
   });
-})();
-</script>
-
-
-<script>
-(function(){
-  var STORAGE_KEY = 'erp_dp_saved_acc_reports';
-  var currentKind = 'BALANCETE';
-
-  function loadSaved(){
-    try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]') || []; } catch(e){ return []; }
-  }
-  function saveList(list){
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); } catch(e){}
-  }
-  function fmtMoney(v){
-    if (typeof window.money === 'function') return window.money(v);
-    return (Number(v)||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-  }
-  function escH(s){
-    if (typeof window.esc === 'function') return window.esc(s||'');
-    return String(s||'').replace(/[&<>"']/g,function(c){
-      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
-    });
-  }
-
-  window.setAccountingSubTab = function(tab){
-    var sec = document.getElementById('accounting');
-    if (!sec) return;
-    var cards = Array.prototype.slice.call(sec.querySelectorAll(':scope > .card'));
-    cards.forEach(function(c, i){
-      if (tab === 'lancamentos') c.style.display = (i < cards.length - 1) ? '' : 'none';
-      else c.style.display = (i === cards.length - 1) ? '' : 'none';
-    });
-    var b1 = document.getElementById('accTabLanc');
-    var b2 = document.getElementById('accTabRel');
-    if (b1) b1.className = 'btn btn-sm ' + (tab === 'lancamentos' ? 'btn-primary' : 'btn-ghost');
-    if (b2) b2.className = 'btn btn-sm ' + (tab === 'relatorios' ? 'btn-primary' : 'btn-ghost');
-  };
-
-  window.setAccPreviewKind = function(kind){
-    currentKind = kind || 'BALANCETE';
-    renderAccPreview();
-  };
-
-  function buildJuntaHtml(comp, companyObj){
-    var nome = escH((companyObj && companyObj.name) || 'EMPRESA MODELO LTDA');
-    var cnpj = escH((companyObj && companyObj.cnpj) || '00.000.000/0001-00');
-    var nire = escH((companyObj && companyObj.nire) || '41200000000');
-    var cidade = escH((companyObj && companyObj.city) || 'Londrina - PR');
-    var entries = Array.isArray(window.allAccountingEntries) ? window.allAccountingEntries : [];
-    var totalDeb = entries.reduce(function(s,e){return s+(Number(e.value)||0);},0);
-    return '<div id="accPrintableArea" style="padding:24px;border:1px solid var(--border,#cbd5e1);border-radius:8px;background:#fff;color:#0f172a">' +
-      '<div style="text-align:center;border-bottom:2px solid #0f172a;padding-bottom:12px;margin-bottom:18px">' +
-        '<div style="font-size:12px;letter-spacing:1px;text-transform:uppercase">Junta Comercial — Encadernação Oficial</div>' +
-        '<h2 style="margin:6px 0">TERMO DE ABERTURA E ENCERRAMENTO</h2>' +
-        '<div style="font-size:13px">Livro Diário / Demonstrativos Contábeis (NBC TG 1000)</div>' +
-      '</div>' +
-      '<p style="line-height:1.7">Contém este volume devidamente encadernado o <b>Livro Diário e Demonstrativos Contábeis</b> da empresa <b>' + nome + '</b>, inscrita no CNPJ sob o nº <b>' + cnpj + '</b>, NIRE <b>' + nire + '</b>, sediada em <b>' + cidade + '</b>, referente à competência <b>' + escH(comp) + '</b>, compreendendo <b>' + entries.length + '</b> lançamento(s) no montante de <b>' + fmtMoney(totalDeb) + '</b>.</p>' +
-      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:36px;margin-top:48px;text-align:center;font-size:12px">' +
-        '<div style="border-top:1px solid #0f172a;padding-top:6px">Representante Legal / Administrador</div>' +
-        '<div style="border-top:1px solid #0f172a;padding-top:6px">Contador Responsável (CRC)</div>' +
-      '</div>' +
-    '</div>';
-  }
-
-  function renderAccPreview(){
-    var box = document.getElementById('accReportPreviewBox');
-    if (!box) return;
-    var comp = (document.getElementById('accComp') && document.getElementById('accComp').value) || '2026-12';
-    var compObj = window.company || (Array.isArray(window.companies) && window.companies[0]) || {};
-
-    if (currentKind === 'JUNTA') {
-      box.innerHTML = buildJuntaHtml(comp, compObj);
-      return;
-    }
-
-    var entries = Array.isArray(window.allAccountingEntries) ? window.allAccountingEntries : [];
-    var filtered = entries.filter(function(e){ return !e.comp || String(e.comp) === comp; });
-    if (!filtered.length) filtered = entries;
-
-    var rows = filtered.map(function(e, i){
-      return '<tr>' +
-        '<td>'+(i+1)+'</td>' +
-        '<td>'+escH(e.data || comp+'-28')+'</td>' +
-        '<td>'+escH(e.debit || '-')+'</td>' +
-        '<td>'+escH(e.credit || '-')+'</td>' +
-        '<td>'+escH(e.history || e.historico || 'Lançamento contábil')+'</td>' +
-        '<td><b>'+fmtMoney(e.value)+'</b></td>' +
-      '</tr>';
-    }).join('');
-
-    box.innerHTML = '<div id="accPrintableArea" style="padding:16px;background:#fff;color:#0f172a;border-radius:8px">' +
-      '<h3 style="margin:0 0 8px 0">' + escH(currentKind) + ' — Competência ' + escH(comp) + '</h3>' +
-      '<div class="table-wrap"><table><thead><tr><th>#</th><th>Data</th><th>Débito</th><th>Crédito</th><th>Histórico</th><th>Valor</th></tr></thead><tbody>' +
-      (rows || '<tr><td colspan="6" style="text-align:center">Sem lançamentos na competência.</td></tr>') +
-      '</tbody></table></div>' +
-    '</div>';
-  }
-
-  window.saveCurrentAccReport = function(){
-    var comp = (document.getElementById('accComp') && document.getElementById('accComp').value) || '2026-12';
-    var list = loadSaved();
-    var rec = {
-      id: 'rep_' + Date.now(),
-      kind: currentKind,
-      comp: comp,
-      savedAt: new Date().toLocaleString('pt-BR'),
-      companyName: (window.company && window.company.name) || 'Empresa Modelo',
-      html: (document.getElementById('accReportPreviewBox') && document.getElementById('accReportPreviewBox').innerHTML) || ''
-    };
-    list.unshift(rec);
-    saveList(list);
-    renderSavedReports();
-    var navBtn = document.querySelector('[data-panel="accounting-reports"]');
-    if (navBtn) navBtn.click();
-  };
-
-  window.openSavedAccReport = function(id){
-    var rec = loadSaved().find(function(r){ return r.id === id; });
-    if (!rec) return;
-    var box = document.getElementById('accReportPreviewBox');
-    if (box) box.innerHTML = rec.html;
-  };
-
-  window.deleteSavedAccReport = function(id){
-    var list = loadSaved().filter(function(r){ return r.id !== id; });
-    saveList(list);
-    renderSavedReports();
-  };
-
-  window.openJuntaComercialModal = function(){
-    currentKind = 'JUNTA';
-    renderAccPreview();
-    var navBtn = document.querySelector('[data-panel="accounting-reports"]');
-    if (navBtn) navBtn.click();
-  };
-
-  window.printAccReportPdf = function(id){
-    if (id) window.openSavedAccReport(id);
-    renderAccPreview();
-    var area = document.getElementById('accPrintableArea');
-    var html = area ? area.outerHTML : (document.getElementById('accReportPreviewBox') ? document.getElementById('accReportPreviewBox').innerHTML : '');
-    var w = window.open('', '_blank', 'width=900,height=700');
-    if (!w) { window.print(); return; }
-    w.document.write('<html><head><title>Relatório Contábil / Junta Comercial</title><style>body{font-family:Arial,sans-serif;padding:24px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left;font-size:12px}</style></head><body>' + html + '<script>window.onload=function(){window.print();};<\/script></body></html>');
-    w.document.close();
-  };
-
-  function renderSavedReports(){
-    var box = document.getElementById('accSavedReportsList');
-    var badge = document.getElementById('accSavedCountBadge');
-    var list = loadSaved();
-    if (badge) badge.textContent = list.length + ' salvo(s)';
-    if (!box) return;
-    if (!list.length) {
-      box.innerHTML = '<div style="padding:12px;color:var(--text-muted);font-size:13px">Nenhum relatório salvo ainda. Clique em <b>Salvar Relatório Atual</b> para mantê-lo aqui.</div>';
-      return;
-    }
-    var rows = list.map(function(r){
-      return '<tr>' +
-        '<td><b>'+escH(r.kind)+'</b></td>' +
-        '<td>'+escH(r.comp)+'</td>' +
-        '<td>'+escH(r.companyName)+'</td>' +
-        '<td>'+escH(r.savedAt)+'</td>' +
-        '<td style="white-space:nowrap">' +
-          '<button type="button" class="btn btn-ghost btn-sm" onclick="openSavedAccReport(''+escH(r.id)+'')">Abrir</button> ' +
-          '<button type="button" class="btn btn-primary btn-sm" onclick="printAccReportPdf(''+escH(r.id)+'')">🖨 PDF</button> ' +
-          '<button type="button" class="btn btn-ghost btn-sm" onclick="deleteSavedAccReport(''+escH(r.id)+'')">🗑</button>' +
-        '</td>' +
-      '</tr>';
-    }).join('');
-    box.innerHTML = '<div class="table-wrap"><table><thead><tr><th>Tipo</th><th>Competência</th><th>Empresa</th><th>Salvo em</th><th>Ações</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
-  }
 
   document.addEventListener('DOMContentLoaded', function(){
     setTimeout(function(){
-      renderSavedReports();
-      renderAccPreview();
-    }, 300);
+      renderPayrollConsignadoBadge();
+      injectFeriasProvisionarOption();
+    }, 250);
   });
 })();
 </script>
+
+
+<style id="v64ConsignadoFixStyle">
+  .panel.active,
+  section.panel.active,
+  #panel-consignado.panel.active {
+    display: block !important;
+  }
+  #panel-consignado:not(.active) {
+    display: none !important;
+  }
+</style>
 
 </body>
 </html>
